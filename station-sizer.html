@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Sizer · Coast Charging Co</title>
+<meta name="description" content="Size a solar e-bike charging station: solar panels, station battery, charging lanes and connectors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FBF7EE; --sand:#EBDDBB; --sand-2:#E4D0A4; --sky:#BEE6F1; --sky-2:#8FCFE8;
+  --teal:#0C6486; --ocean:#1587AE; --kelp:#16302B; --ink:#1B2A22; --ink-muted:#3E4C44; --ink-soft:#5B6961;
+  --coral:#D9534A; --coral-deep:#B8382F; --sun:#F0B429; --green:#2F8F55;
+  --line:rgba(27,42,34,.12); --card:#FFFFFF; --field:#FFFDF6; --field-border:#CFC3A6;
+  --ok:#2F7D4D; --warn:#9A5B00; --fail:#B8382F; --info:#0C6486;
+  --solar:#C27A10; --load:#1587AE; --soc:#2F8F55;
+  --font-display:'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body:'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r-card:20px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);margin:0;line-height:1.15}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:6px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ---------- header ---------- */
+.top{max-width:1480px;margin:0 auto;padding:18px 20px 6px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.brand svg{width:34px;height:34px}
+.brand b{font-family:var(--font-display);font-weight:800;font-size:18px}
+.top h1{font-size:clamp(22px,2.4vw,30px);font-weight:800;margin-left:6px}
+.top .sub{color:var(--ink-muted);font-size:15px;flex:1 1 260px}
+.top .actions{display:flex;gap:8px;margin-left:auto}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.btn--solid{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn--solid:hover{background:var(--kelp);color:#fff;border-color:var(--kelp)}
+body.embed .top{display:none}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;max-width:1480px;margin:0 auto;padding:10px 20px 48px;align-items:start}
+.main{display:flex;flex-direction:column;gap:18px;min-width:0}
+.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px;scrollbar-width:thin}
+@media (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr);padding:8px 16px 40px}
+  .top{padding:14px 16px 4px}
+  .clock{min-width:0}
+  .chk{grid-template-columns:22px minmax(0,1fr)}
+  .panel{position:static;max-height:none;overflow:visible;padding-right:0}
+}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px}
+.card h2{font-size:22px;font-weight:800;margin-bottom:4px}
+.card .lede{color:var(--ink-muted);font-size:15px;margin-bottom:14px}
+
+/* ---------- scene ---------- */
+.scene-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+#scene{display:block;width:100%;height:auto;background:var(--sky)}
+#scene .hit{cursor:pointer}
+#scene .hit:hover .hl, #scene .hit:focus .hl{opacity:1}
+#scene .hl{opacity:0;transition:opacity .15s}
+#scene .hit:focus{outline:none}
+#scene text{font-family:var(--font-body)}
+.flow{fill:none;stroke-linecap:round;stroke-width:5;stroke-dasharray:.5 11;animation:flow 1.2s linear infinite;transition:opacity .3s}
+.flow.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-11.5}}
+.blink{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.drift{animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(60px)}}
+.rays{transform-box:fill-box;transform-origin:center;animation:spin 40s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fade{transition:opacity .35s}
+@media (prefers-reduced-motion:reduce){.flow,.blink,.drift,.rays{animation:none}}
+
+.timebar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.timebar .play{width:40px;height:40px;border-radius:50%;border:none;background:var(--coral-deep);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.timebar .play:hover{background:#9c2c24}
+.timebar select{border:1px solid var(--field-border);background:var(--field);border-radius:10px;padding:6px 8px;font-size:14px}
+.timebar input[type=range]{flex:1 1 220px;accent-color:var(--teal)}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;min-width:230px;color:var(--ink)}
+.clock span{color:var(--ink-muted);font-weight:500}
+.scene-tip{font-size:13px;color:var(--ink-soft);padding:0 14px 12px}
+
+/* ---------- verdict + tiles ---------- */
+.verdict{font-family:var(--font-display);font-size:clamp(20px,2vw,26px);font-weight:700;line-height:1.25}
+.verdict em{font-style:normal;color:var(--teal)}
+.verdict-sub{color:var(--ink-muted);margin-top:6px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.tile{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--paper)}
+.tile .k{font-size:13px;color:var(--ink-muted);font-weight:600}
+.tile .v{font-family:var(--font-display);font-size:28px;font-weight:800;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:13px;color:var(--ink-soft);margin-top:4px}
+.recs{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:#EEF7FA;font-size:15px;color:var(--ink)}
+.recs li{margin:2px 0}
+.recs ul{margin:0;padding-left:18px}
+
+/* ---------- checks ---------- */
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.chk{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.chk .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;margin-top:1px}
+.chk.ok .ic{background:var(--ok)} .chk.warn .ic{background:var(--warn)} .chk.fail .ic{background:var(--fail)} .chk.info .ic{background:var(--info)}
+.chk.fail{border-color:rgba(184,56,47,.35);background:#FCF1EF}
+.chk.warn{border-color:rgba(154,91,0,.3);background:#FDF6EA}
+.chk b{font-weight:700}
+.chk .lvl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.chk.ok .lvl{color:var(--ok)} .chk.warn .lvl{color:var(--warn)} .chk.fail .lvl{color:var(--fail)} .chk.info .lvl{color:var(--info)}
+.chk p{font-size:14px;color:var(--ink-muted);margin-top:2px}
+.chk .note{font-size:13px;color:var(--ink-soft);margin-top:4px}
+.chk-toggle{margin-top:10px}
+
+/* ---------- charts ---------- */
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--ink-muted);margin:6px 0 4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid}
+.legend i.area{height:10px;border:none;border-radius:3px}
+.chart-wrap{position:relative}
+.chart-title{font-size:14px;font-weight:700;color:var(--ink);margin:10px 0 2px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--font-body);font-size:12px;fill:var(--ink-soft)}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(27,42,34,.12);padding:8px 10px;font-size:13px;min-width:170px;opacity:0;transition:opacity .1s;z-index:5}
+.tip .t{font-weight:700;margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.tip .r span{display:inline-flex;align-items:center;gap:6px;color:var(--ink-muted)}
+.tip .r i{display:inline-block;width:14px;border-top:3px solid}
+.tip .r b{font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 6px}
+.stat{padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+.stat .v{font-family:var(--font-display);font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.stat .k{font-size:13px;color:var(--ink-muted)}
+details.table-view{margin-top:10px}
+details summary{cursor:pointer;font-weight:600;color:var(--teal)}
+.tbl-scroll{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:#F6F1E4;font-weight:700;color:var(--ink)}
+tr.sub td{background:#F6F1E4;font-weight:700;text-align:left}
+tfoot td{font-weight:800}
+.muted{color:var(--ink-soft)}
+
+/* ---------- control panel ---------- */
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px 16px;scroll-margin-top:12px;transition:box-shadow .3s,border-color .3s}
+.box.flash{border-color:var(--teal);box-shadow:0 0 0 4px rgba(21,135,174,.18)}
+.box__head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.box__icon{width:34px;height:34px;border-radius:10px;background:var(--sky);display:grid;place-items:center;flex:none}
+.box__icon svg{width:22px;height:22px}
+.box h2{font-size:18px;font-weight:800}
+.box__sub{font-size:13px;color:var(--ink-soft)}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:14px}
+.field>span{font-weight:600;color:var(--ink-muted);display:flex;justify-content:space-between;gap:8px}
+.field>span b{color:var(--ink);font-variant-numeric:tabular-nums}
+.field select,.field input[type=number],.unit{border:1px solid var(--field-border);background:var(--field);border-radius:10px;padding:8px 10px;width:100%;min-height:40px}
+.unit{display:flex;align-items:center;padding:0 10px 0 0;gap:6px}
+.unit input{border:none;background:transparent;padding:8px 10px;width:100%;min-width:0}
+.unit input:focus{outline:none}
+.unit:focus-within{outline:3px solid var(--teal);outline-offset:1px}
+.unit em{font-style:normal;color:var(--ink-soft);font-size:13px}
+.field input[type=range]{width:100%;accent-color:var(--teal)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.inline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px}
+.inline>span{font-weight:600;color:var(--ink-muted)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--field-border);border-radius:999px;background:var(--field);overflow:hidden}
+.stepper button{width:36px;height:36px;border:none;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:var(--teal);font-weight:700}
+.stepper button:hover{background:var(--sky)}
+.stepper button:disabled{color:#b9b3a3;cursor:default;background:transparent}
+.stepper output{min-width:34px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.readout{margin-top:10px;font-size:13px;color:var(--ink-muted);background:var(--paper);border-radius:10px;padding:8px 10px;line-height:1.45}
+.readout b{color:var(--ink)}
+.check{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px;color:var(--ink-muted)}
+.check input{margin-top:3px;accent-color:var(--teal)}
+.hint{font-size:13px;color:var(--ink-soft);margin-top:6px}
+.lane-head,.lane-row{display:grid;grid-template-columns:30px 1.5fr 1fr .8fr 18px;gap:6px;align-items:center}
+.lane-head{font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:12px}
+.lane-row{margin-top:6px}
+.lane-row b{font-family:var(--font-display);font-size:14px}
+.lane-row select{border:1px solid var(--field-border);background:var(--field);border-radius:8px;padding:6px 4px;font-size:13px;width:100%;min-height:34px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--ok)}
+.dot.no{background:transparent;border:2px solid var(--fail)}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px;align-items:center;color:var(--ink-soft)}
+.chip{border:1px solid var(--field-border);background:var(--field);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--teal);color:var(--teal)}
+.cost{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.cost .field{margin-top:6px}
+.build-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--kelp);color:#fff;border-radius:6px;padding:2px 6px;vertical-align:middle}
+.foot{max-width:1480px;margin:0 auto;padding:0 20px 30px;font-size:13px;color:var(--ink-soft)}
+.src li{margin:3px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--kelp);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+[hidden]{display:none !important}
+
+/* ---------- hero: graphic beside the headline numbers ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:18px;align-items:start}
+.hero .card{padding:18px}
+.hero .verdict{font-size:clamp(18px,1.35vw,21px)}
+.hero .verdict-sub{font-size:14px}
+.hero .tiles{grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.hero .tile{padding:12px}
+.hero .tile .v{font-size:24px}
+@media (max-width:1320px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .hero .scene-card{max-width:820px;width:100%;margin-inline:auto}
+  .hero .tiles{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+}
+.recs-wrap{margin:0}
+
+/* ---------- hover math ---------- */
+.calc{text-decoration:underline dotted rgba(12,100,134,.6);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:help}
+.tile.calc,.stat.calc{text-decoration:none;transition:border-color .15s}
+.tile.calc .v,.stat.calc .v{text-decoration:underline dotted rgba(12,100,134,.6);text-decoration-thickness:2px;text-underline-offset:5px}
+.tile.calc:hover,.stat.calc:hover,.tile.calc:focus-visible,.stat.calc:focus-visible{border-color:var(--ocean)}
+.dot[data-calc]{cursor:help}
+.ct{position:fixed;z-index:30;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(27,42,34,.18);padding:10px 12px;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .12s;color:var(--ink);left:0;top:0}
+.ct.show{opacity:1}
+.ct-t{font-family:var(--font-display);font-weight:800;font-size:15px;margin-bottom:4px}
+.ct-r{display:flex;flex-direction:column;padding:5px 0;border-top:1px solid var(--line)}
+.ct-l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft)}
+.ct-e{font-variant-numeric:tabular-nums}
+.ct-e b{color:var(--teal)}
+.ct p{color:var(--ink-muted);margin:2px 0 6px}
+.ct .ct-n{font-size:12px;color:var(--ink-soft);margin:6px 0 0}
+
+/* ---------- simpler control panel ---------- */
+.panel-hint{font-size:13px;color:var(--ink-soft);padding:2px 6px 0}
+.sum{margin-top:12px;padding:10px 12px;border-radius:12px;background:#EEF7FA;font-size:14px;line-height:1.6}
+.sum b{font-variant-numeric:tabular-nums}
+.sum .muted{font-size:13px}
+details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+details.more>summary{font-size:14px;color:var(--teal);font-weight:600;list-style:none;display:flex;align-items:center;gap:8px;padding:2px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+details.more[open]>summary::before{transform:rotate(45deg)}
+details.more .cost{border-top:none;padding-top:0}
+.lane-head,.lane-row{grid-template-columns:26px minmax(0,1.45fr) minmax(0,1fr) 16px}
+
+/* ---------- collapsible sections ---------- */
+.fold-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;cursor:pointer;border-radius:10px;min-height:34px}
+.fold-btn:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.fold-btn:hover .chev{border-color:var(--teal)}
+.chev{margin-left:auto;flex:none;width:9px;height:9px;border-right:2.5px solid var(--ink-soft);border-bottom:2.5px solid var(--ink-soft);transform:translateY(-2px) rotate(45deg);transition:transform .15s;margin-right:6px}
+section.folded .chev{transform:rotate(-45deg)}
+section.folded > .fold-body{display:none}
+.fold-meta{display:none;font-family:var(--font-body);font-size:14px;font-weight:600;color:var(--ink-muted);margin-left:auto;text-align:right}
+section.folded .fold-meta + .chev{margin-left:12px}
+section.folded .fold-meta{display:inline}
+.box__title{margin:0 0 4px}
+.box .sum{margin-top:12px}
+.box.folded .sum{margin-top:8px}
+.card__title + .fold-body{margin-top:12px}
+#card-checks .recs{margin:0 0 12px}
+</style>
+<link rel="canonical" href="https://coastchargingco.com/station-sizer">
+<link rel="icon" type="image/png" href="/assets/red-umbrella.png">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="https://coastchargingco.com/" aria-label="Coast Charging Co">
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="8.5" fill="#F0B429"/><g stroke="#F0B429" stroke-width="2.6" stroke-linecap="round"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g></svg>
+    <b>Coast Charging Co</b>
+  </a>
+  <h1>Station Sizer </h1>
+  <div class="actions">
+    <button class="btn" id="btnLink" type="button">Copy link to this setup</button>
+    <button class="btn" id="btnReset" type="button">Reset</button>
+  </div>
+</header>
+
+<div class="app">
+  <main class="main">
+    <div class="hero">
+    <!-- ============ SCENE ============ -->
+    <div class="scene-card">
+      <svg id="scene" viewBox="0 0 1000 600" role="img" aria-label="Cartoon of the charging station: solar panels on a shade canopy, an equipment cabinet with the solar charge controller, station battery and controller, and charging lanes with e-bikes."></svg>
+      <div class="timebar">
+        <button class="play" id="play" type="button" aria-label="Play the simulated day">
+          <svg id="playIcon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+        </button>
+        <label class="sr-only" for="speed">Speed</label>
+        <select id="speed">
+          <option value="0.5">30 min/s</option>
+          <option value="1" selected>1 hr/s</option>
+          <option value="3">3 hr/s</option>
+        </select>
+        <label class="sr-only" for="scrub">Time in the simulation</label>
+        <input type="range" id="scrub" min="0" max="863" value="120" step="1">
+        <div class="clock" id="clock">Day 1 · 10:00 am</div>
+      </div>
+    </div>
+
+    <!-- ============ RESULTS ============ -->
+    <section class="card" aria-live="polite">
+      <p class="verdict" id="verdict"></p>
+      <p class="verdict-sub" id="verdictSub"></p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    </div>
+
+    <section class="card" id="card-checks">
+    <h2 class="card__title"><button class="fold-btn" type="button" aria-expanded="true"><span>Sizing checks</span><span class="fold-meta" id="checksMeta"></span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <div class="recs" id="recs"></div>
+        <ul class="checks" id="checks"></ul>
+        <button class="btn chk-toggle" id="chkToggle" type="button">Show passing checks</button>
+      </div>
+    </section>
+
+    <section class="card" id="card-sim">
+    <h2 class="card__title"><button class="fold-btn" type="button" aria-expanded="true"><span>Simulated days</span><span class="fold-meta" id="simMeta"></span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+      <p class="lede" id="simLede"></p>
+      <div class="stats" id="simStats"></div>
+      <div class="chart-wrap" id="charts">
+        <p class="chart-title">Power at the station</p>
+        <div class="legend">
+          <span><i class="area" style="background:var(--solar)"></i>Solar in</span>
+          <span><i style="border-color:var(--load)"></i>Going to bikes</span>
+        </div>
+        <div class="chart" id="chartPower"></div>
+        <p class="chart-title">Station battery charge</p>
+        <div class="chart" id="chartSoc"></div>
+        <div class="tip" id="tip" role="status"></div>
+      </div>
+      <details class="table-view">
+        <summary>Show the hour-by-hour table</summary>
+        <div class="tbl-scroll"><table id="hourTable"></table></div>
+      </details>
+      </div>
+    </section>
+
+    
+
+    <section class="card folded" id="card-notes">
+    <h2 class="card__title"><button class="fold-btn" type="button" aria-expanded="false"><span>Assumptions and sources</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <ul class="src">
+          <li>Solar per day = panel watts × peak sun hours × system derate (default 80%, covering heat, dust and wiring), capped by the MPPT's rated power. The daily curve is a sine wave between sunrise and sunset.</li>
+          <li>Peak sun hours are rough North County coastal values. Use the slider to match your site.</li>
+          <li>Lane chargers are about 95% efficient. The station battery returns about 95% of what goes in.</li>
+          <li>Bikes charge at full lane current up to 80%, then taper. A bike's pack energy is its nominal voltage × amp-hours.</li>
+          <li>The station keeps its battery inside the usable window you set (default 10–90%) for longer life.</li>
+          <li>The controller, meters and charge controller draw about 3 W plus 0.5 W per lane, all day.</li>
+          <li>Riders arrive evenly through open hours and stay for the dwell time. A rider who finds every matching lane busy is counted as turned away.</li>
+          <li>Panel temperature: 0 °C on a cold morning for open-circuit voltage, 55 °C cell temperature on a hot afternoon for working voltage.</li>
+        </ul>
+        
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ CONTROL PANEL ============ -->
+  <aside class="panel" id="panel" aria-label="Station settings">
+
+    <section class="box" id="sec-bike">
+      <h2 class="box__title"><button class="fold-btn" type="button" aria-expanded="true">
+        <span class="box__icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0C6486" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16l4-7h6l3 7M9.5 9l3 7h-7M15 5.5h2.5"/></svg></span>
+        <span>Rider's e-bike</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <label class="field"><span>Bike</span><select id="bikePreset"></select></label>
+        <div class="row2">
+          <label class="field"><span>Battery voltage</span>
+            <select data-bind="bike.v" data-num>
+              <option value="36">36 V</option><option value="48">48 V</option><option value="52">52 V</option><option value="60">60 V</option>
+            </select></label>
+          <label class="field"><span>Battery size</span><div class="unit"><input type="number" data-bind="bike.ah" min="2" max="60" step="0.1" inputmode="decimal"><em>Ah</em></div></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Arrives with <b id="o-arrive"></b></span><input type="range" data-bind="bike.arrive" min="0" max="90" step="5"></label>
+          <label class="field"><span>Leaves with <b id="o-target"></b></span><input type="range" data-bind="bike.target" min="10" max="100" step="5"></label>
+        </div>
+        <label class="check" id="adapterRow"><input type="checkbox" data-bind="bike.adapters"> Riders bring their own adapter cable</label>
+      </div>
+      <div class="sum" id="bikeReadout"></div>
+    </section>
+
+    <section class="box" id="sec-lanes">
+      <h2 class="box__title"><button class="fold-btn" type="button" aria-expanded="true">
+        <span class="box__icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0C6486" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="8" height="18" rx="2"/><path d="M7 7h2M12 10h3a2 2 0 0 1 2 2v4a2 2 0 0 0 4 0V8l-2-2"/></svg></span>
+        <span>Charging lanes</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <div class="inline"><span>Lanes</span>
+          <div class="stepper" data-stepper="lanes.count" data-min="1" data-max="8"><button type="button" data-d="-1" aria-label="Fewer lanes">−</button><output></output><button type="button" data-d="1" aria-label="More lanes">+</button></div>
+        </div>
+        <div class="lane-head"><span></span><span>Plug</span><span>Speed</span><span></span></div>
+        <div id="laneRows"></div>
+        <div class="quick">All lanes:
+          <button class="chip" type="button" data-all-a="2">2 A slow</button>
+          <button class="chip" type="button" data-all-a="3">3 A normal</button>
+          <button class="chip" type="button" data-all-a="5">5 A fast</button>
+        </div>
+        <details class="more">
+          <summary>More options</summary>
+          <label class="field"><span><span class="calc" data-calc="term:laneV">Bike voltage the lanes charge</span></span>
+            <select id="laneVolt">
+              <option value="mixed" disabled>Mixed (set per lane by a link)</option>
+              <option value="36">36 V bikes (charge to 42.0 V)</option>
+              <option value="48">48 V bikes (charge to 54.6 V)</option>
+              <option value="52">52 V bikes (charge to 58.8 V)</option>
+              <option value="60">60 V bikes (charge to 67.2 V)</option>
+            </select></label>
+          <div class="quick"><button class="chip" type="button" data-all-conn="pilot">Use the pilot plug pair (DC5521 + XLR)</button></div>
+          
+        </details>
+      </div>
+      <div class="sum" id="laneReadout"></div>
+    </section>
+
+    <section class="box" id="sec-batt">
+      <h2 class="box__title"><button class="fold-btn" type="button" aria-expanded="true">
+        <span class="box__icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0C6486" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 2.5h6M9 13h6M12 10v6"/></svg></span>
+        <span>Station battery</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <label class="field"><span>Battery</span><select id="battPreset"></select></label>
+        <div id="battCustom" hidden>
+          <div class="row2">
+            <label class="field"><span>Cell type</span><select data-bind="batt.chem"><option value="nmc">Li-ion (18650/21700)</option><option value="lfp">LiFePO4</option></select></label>
+            <label class="field"><span>Cells in series</span><div class="unit"><input type="number" data-bind="batt.s" min="7" max="20" step="1"><em>S</em></div></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Cells in parallel</span><div class="unit"><input type="number" data-bind="batt.p" min="1" max="40" step="1"><em>P</em></div></label>
+            <label class="field"><span>Each cell</span><div class="unit"><input type="number" data-bind="batt.cellAh" min="1" max="6" step="0.05"><em>Ah</em></div></label>
+          </div>
+        </div>
+        <div class="inline"><span>How many</span>
+          <div class="stepper" data-stepper="batt.packs" data-min="1" data-max="4"><button type="button" data-d="-1" aria-label="Fewer batteries">−</button><output></output><button type="button" data-d="1" aria-label="More batteries">+</button></div>
+        </div>
+        <details class="more">
+          <summary>More options</summary>
+          <label class="field"><span><span class="calc" data-calc="term:dod">Usable range</span> <b id="o-dod"></b></span><input type="range" data-bind="batt.dod" min="50" max="100" step="5"></label>
+          <div class="row2">
+            <label class="field"><span><span class="calc" data-calc="term:bms">BMS limit</span></span><div class="unit"><input type="number" data-bind="batt.bmsA" min="0" max="500" step="1"><em>A each</em></div></label>
+            <label class="field"><span><span class="calc" data-calc="term:breaker">Main breaker</span></span><div class="unit"><input type="number" data-bind="batt.mainA" min="1" max="500" step="1"><em>A</em></div></label>
+          </div>
+          
+        </details>
+      </div>
+      <div class="sum" id="battReadout"></div>
+    </section>
+
+    <section class="box" id="sec-solar">
+      <h2 class="box__title"><button class="fold-btn" type="button" aria-expanded="true">
+        <span class="box__icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0C6486" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l2-9h12l2 9zM5 13.5h14M10 9l-1 9M14 9l1 9"/><path d="M12 2v2M7 4l1 1.5M17 4l-1 1.5"/></svg></span>
+        <span>Solar panels</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <label class="field"><span>Panel</span><select id="panelPreset"></select></label>
+        <div id="panelCustom" hidden>
+          <div class="row2">
+            <label class="field"><span>Rated power</span><div class="unit"><input type="number" data-bind="solar.w" min="20" max="800" step="5"><em>W</em></div></label>
+            <label class="field"><span>Open-circuit volts (Voc)</span><div class="unit"><input type="number" data-bind="solar.voc" min="5" max="150" step="0.1"><em>V</em></div></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Working volts (Vmp)</span><div class="unit"><input type="number" data-bind="solar.vmp" min="4" max="140" step="0.1"><em>V</em></div></label>
+            <label class="field"><span>Short-circuit amps (Isc)</span><div class="unit"><input type="number" data-bind="solar.isc" min="0.5" max="25" step="0.01"><em>A</em></div></label>
+          </div>
+        </div>
+        <div class="inline"><span>How many</span>
+          <div class="stepper" data-stepper="solar.n" data-min="0" data-max="12"><button type="button" data-d="-1" aria-label="Fewer panels">−</button><output></output><button type="button" data-d="1" aria-label="More panels">+</button></div>
+        </div>
+        <details class="more">
+          <summary>More options</summary>
+          <label class="field"><span><span class="calc" data-calc="term:series">Wiring</span></span>
+            <select data-bind="solar.series" data-num>
+              <option value="1">Side by side (parallel)</option>
+              <option value="2">Pairs in series</option>
+              <option value="3">3 in series</option>
+              <option value="4">4 in series</option>
+            </select></label>
+          <label class="field"><span><span class="calc" data-calc="term:mppt">Charge controller (MPPT)</span></span><select data-bind="solar.mppt" id="mpptSel"></select></label>
+          <div class="inline"><span>How many controllers</span>
+            <div class="stepper" data-stepper="solar.mpptQty" data-min="1" data-max="4"><button type="button" data-d="-1" aria-label="Fewer controllers">−</button><output></output><button type="button" data-d="1" aria-label="More controllers">+</button></div>
+          </div>
+          
+        </details>
+      </div>
+      <div class="sum" id="solarReadout"></div>
+    </section>
+
+    <section class="box" id="sec-site">
+      <h2 class="box__title"><button class="fold-btn" type="button" aria-expanded="true">
+        <span class="box__icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0C6486" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.5"/><path d="M12 2v1.5M5.5 4.5l1 1M18.5 4.5l-1 1M3 21c3-3 6-3 9 0s6 3 9 0M3 16.5c3-3 6-3 9 0s6 3 9 0"/></svg></span>
+        <span>Location and riders</span><span class="chev" aria-hidden="true"></span></button></h2>
+      <div class="fold-body">
+        <label class="field"><span><span class="calc" data-calc="term:season">Time of year</span></span><select data-bind="site.season" id="seasonSel"></select></label>
+        <div class="inline"><span>Riders per day</span>
+          <div class="stepper" data-stepper="use.bikes" data-min="0" data-max="60"><button type="button" data-d="-1" aria-label="Fewer riders">−</button><output></output><button type="button" data-d="1" aria-label="More riders">+</button></div>
+        </div>
+        <div class="row2">
+          <label class="field"><span>Opens</span><select data-bind="use.open" data-num id="openSel"></select></label>
+          <label class="field"><span>Closes</span><select data-bind="use.close" data-num id="closeSel"></select></label>
+        </div>
+        <label class="field"><span><span class="calc" data-calc="term:dwell">Each rider stays</span> <b id="o-dwell"></b></span><input type="range" data-bind="use.dwell" min="0.5" max="6" step="0.5"></label>
+        <details class="more">
+          <summary>More options</summary>
+          <label class="field"><span><span class="calc" data-calc="term:psh">Peak sun hours</span> <b id="o-psh"></b></span><input type="range" data-bind="site.psh" min="2" max="8" step="0.1"></label>
+          <label class="field"><span><span class="calc" data-calc="term:derate">Panel output after losses</span> <b id="o-derate"></b></span><input type="range" data-bind="site.derate" min="60" max="95" step="1"></label>
+          <div class="row2">
+            <label class="field"><span><span class="calc" data-calc="term:weather">Weather</span></span><select data-bind="use.weather" id="weatherSel"></select></label>
+            <label class="field"><span>Days to simulate</span><select data-bind="use.days" data-num><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+          </div>
+          <label class="field"><span><span class="calc" data-calc="term:startSoc">Station battery at the start</span> <b id="o-start"></b></span><input type="range" data-bind="use.startSoc" min="0" max="100" step="5"></label>
+        </details>
+      </div>
+      <div class="sum" id="siteReadout"></div>
+    </section>
+  </aside>
+</div>
+
+<footer class="foot">
+  <p>Coast Charging Co · Station Sizer. A planning tool, not a wiring diagram: confirm every limit against the datasheets before you build.</p>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- ======================================================================
+     MODEL: data, sizing math and the day simulation. No DOM in here.
+     ====================================================================== -->
+<script id="model">
+'use strict';
+
+/* ---------- fixed assumptions ---------- */
+const ETA_LANE = 0.95;      // lane DC-DC charger efficiency
+const ETA_BATT = 0.975;     // one-way battery efficiency (about 95% round trip)
+const T_COLD = 0;           // deg C, cold-morning panel temperature (Voc check)
+const T_HOT = 55;           // deg C, hot-afternoon cell temperature (Vmp check)
+const STANDBY_BASE = 3;     // W, controller + meters + MPPT self-use
+const STANDBY_LANE = 0.5;   // W per lane
+const LIM = { laneVmax: 55.0, laneAcov: 57.8, laneFuseIn: 10, laneFuseOut: 7.5, wireA: 30, pvBreakerA: 10, e2Slots: 5, muxCh: 8 };
+
+/* Bike pack families: nominal volts -> cells in series and full-charge voltage */
+const PACKV = { 36: { s: 10, cv: 42.0 }, 48: { s: 13, cv: 54.6 }, 52: { s: 14, cv: 58.8 }, 60: { s: 16, cv: 67.2 } };
+
+const CHEM = {
+  nmc: { label: 'Li-ion', nom: 3.7, top: 4.2, low: 3.3 },
+  lfp: { label: 'LiFePO4', nom: 3.2, top: 3.55, low: 3.0 },
+};
+
+/* E-bikes: from Station Battery Design Choices, Spec user stories, Battery Pack Connectors and Energy Audit */
+const EBIKES = [
+  { id: 'typical', name: 'Typical 48 V e-bike (10 Ah)', v: 48, ah: 10, conn: ['any'], note: 'The team default: 48 V × 10 Ah, about 500 Wh for a full charge.' },
+  { id: 'lectric-xp4', name: 'Lectric XP4 (48 V 10.4 Ah)', v: 48, ah: 10.4, conn: ['prop'], note: 'User story 1. Lectric uses its own charge port.' },
+  { id: 'izip-e3', name: 'iZip E3 Dash (48 V 417 Wh)', v: 48, ah: 8.7, conn: ['xlr'], note: 'Charged on the bench: XLR 3-pin port.' },
+  { id: 'rad', name: 'Rad Power Safe Shield (48 V 14 Ah)', v: 48, ah: 14, conn: ['prop'], maxA: 4, note: 'Brand-specific port; stock charger 2–4 A.' },
+  { id: 'aventon', name: 'Aventon Sinch (48 V 14 Ah)', v: 48, ah: 14, conn: ['dc5521'], note: '5.5 × 2.1 mm barrel charge port.' },
+  { id: 'super73', name: 'Super73 S2 / R (48 V 20 Ah)', v: 48, ah: 20, conn: ['prop'], maxA: 5, note: 'Brand-specific 3-pin port; takes 2, 3 or 5 A chargers.' },
+  { id: 'xpedition2', name: 'Lectric XPedition2, dual pack (48 V 26 Ah)', v: 48, ah: 26, conn: ['prop'], note: 'User story 3: two 13 Ah packs.' },
+  { id: 'ebc', name: 'Electric Bike Co. (48 V 14 Ah)', v: 48, ah: 14, conn: ['xt90', 'dc5521'], note: 'XT90 or DC barrel, by model.' },
+  { id: 'juiced', name: 'Juiced (52 V 19.2 Ah)', v: 52, ah: 19.2, conn: ['xlr'], maxA: 4, note: 'XLR 3-pin; 2 A stock, 4 A fast charger.' },
+  { id: 'pedego', name: 'Pedego (52 V 17.5 Ah)', v: 52, ah: 17.5, conn: ['prop'], note: 'Brand-specific quick-disconnect.' },
+  { id: 'surron', name: 'Sur-Ron Light Bee (charges to 58.8 V, 24 Ah)', v: 52, ah: 24, conn: ['anderson'], maxA: 10, note: 'Sold as 48 V but its charger goes to 58.8 V, so it is a 14S (52 V class) pack.' },
+  { id: 'bosch', name: 'Bosch PowerTube 500 (36 V)', v: 36, ah: 13.9, conn: ['prop'], maxA: 6, note: 'Trek, Gazelle, Cube, Riese & Müller and others. Bosch-only charge port.' },
+  { id: 'custom', name: 'Custom', v: 48, ah: 10, conn: ['any'], note: 'Your own numbers. Connector treated as "fits any lane".' },
+];
+
+/* Lane connectors */
+const CONNECTORS = {
+  dc5521: { name: 'DC5521 barrel', short: 'DC5521', ratedA: 5, set: 'pilot', brands: 'Aventon, Electric Bike Co., many generic chargers' },
+  xlr: { name: 'XLR 3-pin', short: 'XLR', ratedA: 10, set: 'pilot', brands: 'Juiced, iZip' },
+  xt60: { name: 'XT60', short: 'XT60', ratedA: 60, set: 'bench', brands: 'DIY packs, bench testing' },
+  anderson: { name: 'Anderson Powerpole', short: 'Powerpole', ratedA: 45, set: 'alt', brands: 'Sur-Ron' },
+  xt90: { name: 'XT90', short: 'XT90', ratedA: 90, set: 'other', brands: 'Electric Bike Co., large DIY packs' },
+  gx16: { name: 'GX16-3 round 3-pin', short: 'GX16-3', ratedA: 5, set: 'v2', brands: 'Round 3-pin charge ports' },
+  dc5525: { name: 'DC5525 barrel', short: 'DC5525', ratedA: 5, set: 'v2', brands: 'Generic chargers with 2.5 mm pin' },
+};
+
+/* Solar panels. est = Vmp/Isc estimated from watts. tvoc/tvmp = fraction per deg C. m2 = area. */
+const PANELS = {
+  spr345: { name: 'SunPower SPR-X21-345 (345 W)', w: 345, voc: 68.2, vmp: 57.3, isc: 6.39, tvoc: 0.00245, tvmp: 0.0030, m2: 1.63 },
+  talesun450: { name: 'Talesun 450 W bifacial', w: 450, voc: 39.6, vmp: 33.8, isc: 13.87, tvoc: 0.0028, tvmp: 0.0035, m2: 1.79, est: true },
+  phono590: { name: 'Phono Solar 590 W bifacial', w: 590, voc: 52.68, vmp: 40.1, isc: 15.5, tvoc: 0.0028, tvmp: 0.0035, m2: 2.44, est: true },
+  gen200: { name: 'Generic 200 W, 12 V class', w: 200, voc: 24.0, vmp: 20.0, isc: 10.6, tvoc: 0.0029, tvmp: 0.0037, m2: 1.0, est: true },
+  gen120: { name: 'Generic 120 W, 12 V class', w: 120, voc: 21.6, vmp: 18.0, isc: 7.1, tvoc: 0.0029, tvmp: 0.0037, m2: 0.62, est: true },
+  custom: { name: 'Custom', w: 400, voc: 49.0, vmp: 41.0, isc: 10.4, tvoc: 0.0028, tvmp: 0.0035, m2: 1.9 },
+};
+
+/* MPPT solar charge controllers (48 V battery figures) */
+const MPPTS = {
+  v10020: { name: 'Victron SmartSolar 100/20-48V', short: '100/20', maxV: 100, maxIsc: 20, outA: 20, nom48: 1160 },
+  v15035: { name: 'Victron SmartSolar 150/35', short: '150/35', maxV: 150, maxIsc: 40, outA: 35, nom48: 2000, verify: true },
+  v25070: { name: 'Victron SmartSolar 250/70', short: '250/70', maxV: 250, maxIsc: 35, outA: 70, nom48: 4000, verify: true },
+};
+
+/* Station batteries */
+const BATTS = {
+  bat1: { name: 'BAT1: 13S4P e-bike pack, 13 Ah', chem: 'nmc', s: 13, p: 4, cellAh: 3.25, ah: 13, bmsA: 0, note: 'The first prototype battery: an e-bike pack.' },
+  bat2: { name: 'BAT2: 13S7P custom pack, 24.6 Ah', chem: 'nmc', s: 13, p: 7, cellAh: 3.5, ah: 24.6, bmsA: 40, note: '91 Samsung 18650 cells, built in-house. The current prototype battery.' },
+  renogy: { name: 'Renogy 48 V 50 Ah LiFePO4', chem: 'lfp', s: 16, ah: 50, bmsA: 50, note: 'Self-heating; about $700.' },
+  wiren: { name: 'Wiren U5 48 V 100 Ah rack', chem: 'lfp', s: 16, ah: 100, bmsA: 100, note: 'About $999, in stock when checked.' },
+  litime: { name: 'LiTime 48 V 100 Ah rack', chem: 'lfp', s: 16, ah: 100, bmsA: 100, note: 'About $1,100; no UL listing on its page.' },
+  eg4: { name: 'EG4 LifePower4 V2 48 V 100 Ah', chem: 'lfp', s: 16, ah: 100, bmsA: 100, note: 'UL1973 and UL9540A; about $1,250–1,470.' },
+  sok: { name: 'SOK SK48V100', chem: 'lfp', s: 16, ah: 100, bmsA: 100, note: 'UL1973; about $1,549.' },
+  custom: { name: 'Custom DIY pack', chem: 'nmc', s: 13, p: 8, cellAh: 3.0, ah: 24, bmsA: 40, note: 'Set cells in series, in parallel and cell capacity.' },
+};
+
+const SEASONS = {
+  annual: { name: 'Year-round average', psh: 5.6, rise: 6.4, set: 18.4 },
+  spring: { name: 'Spring (March)', psh: 5.9, rise: 7.0, set: 19.1 },
+  summer: { name: 'Summer (June)', psh: 6.3, rise: 5.7, set: 20.0 },
+  fall: { name: 'Fall (September)', psh: 5.4, rise: 6.6, set: 19.1 },
+  winter: { name: 'Winter (December)', psh: 4.2, rise: 6.8, set: 16.8 },
+};
+
+const WEATHER = {
+  sunny: { name: 'Sunny every day', f: [1, 1, 1, 1, 1] },
+  dip: { name: 'Sunny, overcast, sunny…', f: [1, 0.3, 1, 0.3, 1] },
+  partly: { name: 'Partly cloudy (60%)', f: [0.6, 0.6, 0.6, 0.6, 0.6] },
+  overcast: { name: 'Overcast every day (30%)', f: [0.3, 0.3, 0.3, 0.3, 0.3] },
+};
+
+/* ---------- internal-only data (removed from the public build) ---------- */
+const INTERNAL = { on: false, cost: { panel: {}, mppt: {}, batt: {}, conn: {}, lane: null }, notes: {}, bom: null };
+
+
+function nz(x) { return (x == null || x === '' || !isFinite(x)) ? null : Number(x); }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+/* ---------- default state ---------- */
+function defaultState() {
+  // Two DC5521 outputs to start (matches the current build); extra lanes alternate DC5521 and XLR.
+  const conns = ['dc5521', 'dc5521', 'xlr', 'dc5521', 'xlr', 'dc5521', 'xlr', 'dc5521'];
+  return {
+    bike: { preset: 'typical', v: 48, ah: 10, arrive: 20, target: 80, adapters: false },
+    lanes: { count: 2, list: conns.map(conn => ({ conn, v: 48, a: 3 })) },
+    batt: { preset: 'bat2', chem: 'nmc', s: 13, p: 7, cellAh: 3.5, ah: 24.6, packs: 1, dod: 80, bmsA: 40, mainA: 10 },
+    solar: { preset: 'spr345', w: 345, voc: 68.2, vmp: 57.3, isc: 6.39, n: 1, series: 1, mppt: 'v10020', mpptQty: 1 },
+    site: { season: 'annual', psh: 5.6, derate: 80 },
+    use: { bikes: 4, open: 9, close: 17, dwell: 2, days: 3, weather: 'sunny', startSoc: 70 },
+    cost: {
+      panel: INTERNAL.cost.panel.spr345 ?? null, mppt: INTERNAL.cost.mppt.v10020 ?? null,
+      batt: INTERNAL.cost.batt.bat2 ?? null, lane: INTERNAL.cost.lane ?? null,
+    },
+  };
+}
+
+/* ---------- validation for state loaded from a link ---------- */
+const BOUNDS = {
+  'bike.v': [36, 60], 'bike.ah': [2, 60], 'bike.arrive': [0, 95], 'bike.target': [5, 100],
+  'lanes.count': [1, 8], 'batt.s': [7, 20], 'batt.p': [1, 40], 'batt.cellAh': [1, 6], 'batt.ah': [2, 400],
+  'batt.packs': [1, 4], 'batt.dod': [40, 100], 'batt.bmsA': [0, 500], 'batt.mainA': [1, 500],
+  'solar.w': [20, 800], 'solar.voc': [5, 150], 'solar.vmp': [4, 140], 'solar.isc': [0.5, 25],
+  'solar.n': [0, 12], 'solar.series': [1, 4], 'solar.mpptQty': [1, 4],
+  'site.psh': [1, 9], 'site.derate': [50, 100],
+  'use.bikes': [0, 60], 'use.open': [0, 23], 'use.close': [1, 24], 'use.dwell': [0.25, 12], 'use.days': [1, 5], 'use.startSoc': [0, 100],
+};
+const ENUMS = {
+  'bike.preset': EBIKES.map(b => b.id), 'batt.preset': Object.keys(BATTS), 'batt.chem': Object.keys(CHEM),
+  'solar.preset': Object.keys(PANELS), 'solar.mppt': Object.keys(MPPTS), 'site.season': Object.keys(SEASONS), 'use.weather': Object.keys(WEATHER),
+};
+function sanitize(src) {
+  const out = defaultState();
+  if (!src || typeof src !== 'object') return out;
+  for (const grp of ['bike', 'batt', 'solar', 'site', 'use', 'cost']) {
+    const s = src[grp]; if (!s || typeof s !== 'object') continue;
+    for (const k of Object.keys(out[grp])) {
+      const path = grp + '.' + k, v = s[k];
+      if (v === undefined) continue;
+      if (ENUMS[path]) { if (ENUMS[path].includes(v)) out[grp][k] = v; }
+      else if (typeof out[grp][k] === 'boolean') out[grp][k] = v === true;
+      else if (grp === 'cost') { out[grp][k] = (v === null || !isFinite(Number(v))) ? null : clamp(Number(v), 0, 1e6); }
+      else if (isFinite(Number(v))) { const b = BOUNDS[path]; out[grp][k] = b ? clamp(Number(v), b[0], b[1]) : Number(v); }
+    }
+  }
+  if (![36, 48, 52, 60].includes(out.bike.v)) out.bike.v = 48;
+  if (src.lanes && typeof src.lanes === 'object') {
+    if (isFinite(Number(src.lanes.count))) out.lanes.count = clamp(Math.round(Number(src.lanes.count)), 1, 8);
+    if (Array.isArray(src.lanes.list)) src.lanes.list.slice(0, 8).forEach((l, i) => {
+      if (!l || typeof l !== 'object') return;
+      if (CONNECTORS[l.conn]) out.lanes.list[i].conn = l.conn;
+      if ([36, 48, 52, 60].includes(Number(l.v))) out.lanes.list[i].v = Number(l.v);
+      if (isFinite(Number(l.a))) out.lanes.list[i].a = clamp(Number(l.a), 1, 10);
+    });
+  }
+  if (out.use.close <= out.use.open) out.use.close = Math.min(24, out.use.open + 1);
+  if (out.bike.target <= out.bike.arrive) out.bike.target = Math.min(100, out.bike.arrive + 5);
+  return out;
+}
+
+/* ---------- physics helpers ---------- */
+function bikeVolts(cells, soc) { return cells * (3.3 + 0.9 * soc / 100); }
+function taper(soc) { return soc < 80 ? 1 : Math.max(0.1, 0.1 + 0.9 * (100 - soc) / 20); }
+function chargeSession(pack, amps, from, to) {
+  if (to <= from || amps <= 0) return { hours: 0, packWh: 0, busWh: 0 };
+  let soc = from, t = 0, wh = 0; const dt = 1 / 60;
+  while (soc < to - 1e-9 && t < 72) {
+    let dWh = bikeVolts(pack.s, soc) * amps * taper(soc) * dt, step = dt;
+    const room = (to - soc) / 100 * pack.wh;
+    if (dWh > room) { step = dt * room / dWh; dWh = room; }   // partial last step
+    wh += dWh; soc += dWh / pack.wh * 100; t += step;
+  }
+  return { hours: t, packWh: wh, busWh: wh / ETA_LANE };
+}
+
+/* ---------- sizing ---------- */
+function compute(S) {
+  const c = {};
+  /* bike */
+  const bp = EBIKES.find(b => b.id === S.bike.preset) || EBIKES[0];
+  const pk = PACKV[S.bike.v];
+  const bike = c.bike = { preset: bp, v: S.bike.v, ah: S.bike.ah, wh: S.bike.v * S.bike.ah, s: pk.s, cv: pk.cv,
+    conn: bp.conn, maxA: bp.maxA, arrive: S.bike.arrive, target: S.bike.target, adapters: S.bike.adapters };
+  bike.sessionWh = bike.wh * (bike.target - bike.arrive) / 100;
+
+  /* battery */
+  const ch = CHEM[S.batt.chem];
+  const ahPack = S.batt.preset === 'custom' ? S.batt.p * S.batt.cellAh : S.batt.ah;
+  const B = c.batt = { chem: S.batt.chem, chemName: ch.label, s: S.batt.s, packs: S.batt.packs, ahPack, ah: ahPack * S.batt.packs,
+    vnom: S.batt.s * ch.nom, vtop: S.batt.s * ch.top, vlow: S.batt.s * ch.low, dod: S.batt.dod };
+  B.packWh = B.vnom * ahPack; B.wh = B.packWh * B.packs;
+  const reserve = (100 - B.dod) / 2;
+  B.floorPct = reserve; B.ceilPct = 100 - reserve;
+  B.floorWh = B.wh * reserve / 100; B.ceilWh = B.wh * (100 - reserve) / 100; B.usableWh = B.ceilWh - B.floorWh;
+  B.bmsA = S.batt.bmsA > 0 ? S.batt.bmsA * B.packs : null;
+  B.mainA = S.batt.mainA;
+
+  /* lanes */
+  c.lanes = S.lanes.list.slice(0, S.lanes.count).map((l, i) => {
+    const lp = PACKV[l.v], conn = CONNECTORS[l.conn];
+    const pIn = lp.cv * l.a / ETA_LANE;
+    const connOk = bike.adapters || bike.conn.includes('any') || bike.conn.includes(l.conn);
+    return { i, conn: l.conn, connInfo: conn, v: l.v, a: l.a, cv: lp.cv, cells: lp.s, pIn, iIn: pIn / B.vlow,
+      compat: l.v === bike.v && connOk, connOk, voltOk: l.v === bike.v };
+  });
+  c.compatLanes = c.lanes.filter(l => l.compat);
+  const refA = c.compatLanes.length ? c.compatLanes[0].a : (c.lanes[0] ? c.lanes[0].a : 3);
+  c.refA = refA;
+  c.session = chargeSession(bike, refA, bike.arrive, bike.target);
+  c.fullSession = chargeSession(bike, refA, 0, 100);
+  c.standbyW = STANDBY_BASE + STANDBY_LANE * c.lanes.length;
+  c.peakW = c.lanes.reduce((a, l) => a + l.pIn, 0) + c.standbyW;
+  c.iLoad = c.peakW / B.vlow;
+
+  /* solar */
+  const pn = S.solar.preset === 'custom'
+    ? Object.assign({}, PANELS.custom, { w: S.solar.w, voc: S.solar.voc, vmp: S.solar.vmp, isc: S.solar.isc, name: 'Custom ' + S.solar.w + ' W' })
+    : PANELS[S.solar.preset];
+  const m = MPPTS[S.solar.mppt];
+  const ser = S.solar.series, n = S.solar.n;
+  const strings = Math.floor(n / ser), used = strings * ser;
+  const q = S.solar.mpptQty, activeM = Math.min(q, strings);
+  const spm = activeM ? Math.ceil(strings / activeM) : 0;  // strings on the busiest MPPT
+  const pv = c.pv = { panel: pn, mppt: m, n, ser, strings, used, leftover: n - used, q, activeM, spm,
+    stcW: used * pn.w, area: n * pn.m2 };
+  pv.vocString = ser * pn.voc; pv.vocCold = pv.vocString * (1 + pn.tvoc * (25 - T_COLD));
+  pv.vmpString = ser * pn.vmp; pv.vmpHot = pv.vmpString * (1 - pn.tvmp * (T_HOT - 25));
+  pv.iscPerM = spm * pn.isc;
+  pv.wPerM = spm * ser * pn.w;
+  pv.capW = activeM * m.nom48;
+  pv.works = strings > 0 && pv.vmpString > B.vnom + 1 && pv.vocCold <= m.maxV * 1.0001;
+  pv.ichg = pv.works ? Math.min(pv.capW, pv.stcW * S.site.derate / 100) / B.vnom : 0;
+
+  /* site */
+  const se = SEASONS[S.site.season];
+  c.site = { season: se, psh: S.site.psh, derate: S.site.derate / 100, rise: se.rise, set: se.set };
+  c.dailySolarWh = dailySolar(c, 1);
+
+  /* throughput */
+  const perBike = bike.sessionWh / ETA_LANE;
+  c.perBikeWh = perBike;
+  const sunNet = Math.max(0, c.dailySolarWh - c.standbyW * 24) * ETA_BATT;
+  c.sunBikes = perBike > 0 ? sunNet / perBike : Infinity;
+  c.battBikes = perBike > 0 ? B.usableWh * ETA_BATT / perBike : Infinity;
+  const openH = S.use.close - S.use.open;
+  c.openH = openH;
+  c.laneCap = c.compatLanes.length * Math.floor(openH / Math.max(0.25, S.use.dwell) + 1e-9);
+  c.demandWh = S.use.bikes * perBike;
+  c.needStcW = (S.use.bikes * perBike / ETA_BATT + c.standbyW * 24) / (c.site.psh * c.site.derate);
+  c.needBattWh = (S.use.bikes * perBike / ETA_BATT) / (B.dod / 100);
+
+  c.checks = runChecks(S, c);
+  if (INTERNAL.bom) c.bom = INTERNAL.bom(S, c);
+  return c;
+}
+
+/* PV power (W at the battery bus) at hour-of-day h with weather factor wf */
+function pvPower(c, h, wf) {
+  const { rise, set, psh, derate } = c.site;
+  if (!c.pv.works || h <= rise || h >= set) return 0;
+  const L = set - rise, peak = psh * Math.PI / (2 * L);
+  const raw = c.pv.stcW * derate * peak * Math.sin(Math.PI * (h - rise) / L) * wf;
+  return Math.min(raw, c.pv.capW);
+}
+function dailySolar(c, wf) { let e = 0; const dt = 1 / 12; for (let h = 0; h < 24; h += dt) e += pvPower(c, h + dt / 2, wf) * dt; return e; }
+
+/* ---------- checks ---------- */
+function runChecks(S, c) {
+  const out = [], B = c.batt, pv = c.pv, m = pv.mppt;
+  const add = (id, level, title, detail) => out.push({ id, level, title, detail, note: INTERNAL.notes[id] || '' });
+  const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+
+  /* solar */
+  if (pv.n === 0) add('pvNone', 'info', 'No solar panels', 'The station runs on its battery alone (good for a pop-up). It will not refill itself.');
+  else {
+    if (pv.vocCold > m.maxV) add('pvVoc', 'fail', `Panel string voltage is too high for the ${m.short} MPPT`,
+      `${pv.ser} in series reach ${f1(pv.vocCold)} V on a cold morning, over its ${m.maxV} V limit. That can destroy the MPPT. Wire fewer in series or pick a higher-voltage MPPT.`);
+    else if (pv.vocCold > m.maxV * 0.95) add('pvVoc', 'warn', 'Panel string voltage is close to the MPPT limit',
+      `${f1(pv.vocCold)} V on a cold morning against a ${m.maxV} V limit. Leave more margin.`);
+    else add('pvVoc', 'ok', 'Panel string voltage fits the MPPT', `${pv.ser} in series: ${f1(pv.vocCold)} V on a cold morning, limit ${m.maxV} V.`);
+
+    const need = B.vtop + 1;
+    if (pv.vmpString <= B.vnom + 1) {
+      const nMin = Math.ceil((B.vtop + 5) / (c.pv.panel.vmp * (1 - c.pv.panel.tvmp * (T_HOT - 25))));
+      const vNeed = nMin * pv.panel.voc * (1 + pv.panel.tvoc * (25 - T_COLD));
+      add('pvVmp', 'fail', 'Panel voltage is too low to charge this battery',
+        `The string's working voltage (${f1(pv.vmpString)} V) is below the ${f1(B.vnom)} V battery. Put about ${nMin} panels in series per string` +
+        (vNeed > m.maxV ? `; that reaches ${f1(vNeed)} V cold, so it also needs a higher-voltage MPPT.` : '.'));
+    } else if (pv.vmpHot < need) {
+      const canSeries = (pv.ser + 1) * pv.panel.voc * (1 + pv.panel.tvoc * 25) <= m.maxV;
+      add('pvVmp', 'warn', 'On hot afternoons the panel voltage sags near the battery\'s full voltage',
+        `Working voltage drops to about ${f1(pv.vmpHot)} V at 55 °C; the MPPT needs ${f1(need)} V to keep charging a full ${f1(B.vtop)} V battery. Expect less harvest in the last stretch to full on hot days. ` +
+        (canSeries ? `Wiring ${pv.ser + 1} in series fixes it.` : `More panels in series would fix it but needs a higher-voltage MPPT (150 V class).`));
+    } else add('pvVmp', 'ok', 'Panel voltage is high enough to charge the battery', `${f1(pv.vmpHot)} V on a hot afternoon vs ${f1(need)} V needed.`);
+
+    if (pv.iscPerM > m.maxIsc) add('pvIsc', 'fail', 'Too much panel current for one MPPT',
+      `${pv.spm} strings × ${pv.panel.isc} A = ${f1(pv.iscPerM)} A short-circuit, over the ${m.maxIsc} A limit. Add an MPPT or wire more in series.`);
+    else if (pv.iscPerM * 1.25 > m.maxIsc) add('pvIsc', 'warn', 'Panel current is close to the MPPT limit',
+      `${f1(pv.iscPerM)} A short-circuit (${f1(pv.iscPerM * 1.25)} A with the usual 1.25 margin) vs ${m.maxIsc} A.`);
+    else add('pvIsc', 'ok', 'Panel current fits the MPPT', `${f1(pv.iscPerM)} A short-circuit per MPPT, limit ${m.maxIsc} A.`);
+
+    const ratio = pv.activeM ? pv.wPerM / m.nom48 : 0;
+    if (ratio > 1.3) add('pvClip', 'warn', 'The MPPT will throw away a lot of midday sun',
+      `${Math.round(pv.wPerM)} W of panels on one MPPT rated ${m.nom48} W at 48 V. Extra panels only help mornings and evenings. Add an MPPT.`);
+    else if (ratio > 1) add('pvClip', 'info', 'The MPPT trims the midday peak', `${Math.round(pv.wPerM)} W of panels on a ${m.nom48} W MPPT. Up to about 1.3× is a normal trade.`);
+    else add('pvClip', 'ok', 'The MPPT can take all the panel power', `${Math.round(pv.wPerM)} W of panels per MPPT, rated ${m.nom48} W at 48 V.`);
+
+    if (pv.leftover) add('pvLeft', 'warn', `${pv.leftover} panel${pv.leftover > 1 ? 's' : ''} left over`,
+      `${pv.n} panels don't divide into strings of ${pv.ser}. The extra panel${pv.leftover > 1 ? 's do' : ' does'} nothing.`);
+    if (pv.q > pv.strings && pv.strings > 0) add('pvIdle', 'warn', 'An MPPT has nothing connected',
+      `${pv.q} MPPTs but only ${pv.strings} string${pv.strings > 1 ? 's' : ''}.`);
+    const iscBr = pv.iscPerM * 1.25;
+    if (iscBr > LIM.pvBreakerA) add('pvBreaker', 'warn', 'The 10 A PV disconnect is too small',
+      `Panel current per MPPT needs a ${Math.ceil(iscBr)} A or bigger DC breaker (1.25 × Isc).`);
+  }
+
+  /* battery charge and discharge */
+  const C = c.batt.ah > 0 ? pv.ichg / B.ah : 0;
+  if (pv.n > 0 && pv.works) {
+    if (C > 1) add('battChg', 'fail', 'Solar would charge the station battery too fast',
+      `Up to ${f1(pv.ichg)} A into a ${f1(B.ah)} Ah battery is ${f1(C)}C. Use a bigger battery or fewer panels.`);
+    else if (C > 0.5) add('battChg', 'warn', 'Fast solar charging for this battery',
+      `Up to ${f1(pv.ichg)} A into ${f1(B.ah)} Ah is ${f1(C)}C. Above 0.5C shortens cell life; cap the MPPT charge current.`);
+    else add('battChg', 'ok', 'Solar charge rate is gentle on the battery', `Up to ${f1(pv.ichg)} A is ${f1(C)}C.`);
+  }
+  if (B.bmsA != null) {
+    const worst = Math.max(c.iLoad, pv.ichg);
+    if (worst > B.bmsA) add('bms', 'fail', 'Over the BMS current limit', `${f1(worst)} A at worst vs ${B.bmsA} A for the BMS.`);
+    else add('bms', 'ok', 'Within the BMS current limit', `${f1(worst)} A at worst vs ${B.bmsA} A.`);
+  } else add('bms', 'info', 'BMS limit unknown', 'Enter the BMS current rating to check it.');
+
+  const iMax = Math.max(c.iLoad, pv.ichg);
+  const which = c.iLoad >= pv.ichg ? `all ${c.lanes.length} lane${c.lanes.length > 1 ? 's' : ''} charging with the battery near empty` : 'full sun going into the battery';
+  if (iMax > B.mainA) add('mainBreaker', 'fail', `The ${B.mainA} A battery breaker will trip`,
+    `${f1(iMax)} A with ${which}. Use a bigger breaker or fuse (and wire to match), or lower lane current.`);
+  else if (iMax > B.mainA * 0.8) add('mainBreaker', 'warn', 'Battery breaker runs near its limit',
+    `${f1(iMax)} A with ${which}, ${Math.round(iMax / B.mainA * 100)}% of ${B.mainA} A. Breakers are sized for 80% continuous.`);
+  else add('mainBreaker', 'ok', 'Battery breaker has headroom', `${f1(iMax)} A worst case vs ${B.mainA} A.`);
+  if (iMax > LIM.wireA) add('wire', 'warn', 'Main wiring needs to be heavier', `${f1(iMax)} A is more than 10 AWG should carry (about ${LIM.wireA} A). Step up to 8 AWG or bigger.`);
+
+  if (B.chem === 'nmc' && B.ah > 0 && c.iLoad / B.ah > 1) add('battDis', 'warn', 'Heavy discharge for this battery', `${f1(c.iLoad)} A from ${f1(B.ah)} Ah is ${f1(c.iLoad / B.ah)}C.`);
+
+  /* lane hardware */
+  const maxIin = Math.max(0, ...c.lanes.map(l => l.iIn));
+  if (maxIin > LIM.laneFuseIn) add('laneFuse', 'fail', 'Lane input fuse will blow', `A lane pulls up to ${f1(maxIin)} A from a low battery; its fuse is ${LIM.laneFuseIn} A.`);
+  else if (maxIin > LIM.laneFuseIn * 0.8) add('laneFuse', 'warn', 'Lane input fuse runs near its limit', `Up to ${f1(maxIin)} A per lane on a ${LIM.laneFuseIn} A fuse.`);
+  else add('laneFuse', 'ok', 'Lane fuses have headroom', `Up to ${f1(maxIin)} A per lane in (fuse ${LIM.laneFuseIn} A); lane output fuse ${LIM.laneFuseOut} A.`);
+
+  const hi = c.lanes.filter(l => l.cv > LIM.laneVmax), lo = c.lanes.filter(l => l.v === 36);
+  if (hi.length) add('laneCV', 'fail', `Lane${hi.length > 1 ? 's' : ''} ${hi.map(l => l.i + 1).join(', ')}: pack voltage above the lane charger`,
+    `${hi[0].v} V packs charge to ${hi[0].cv} V. The current lane charger tops out at ${LIM.laneVmax} V, so these need different charger hardware.`);
+  if (lo.length) add('laneCV36', 'warn', `Lane${lo.length > 1 ? 's' : ''} ${lo.map(l => l.i + 1).join(', ')}: set up for 36 V packs`,
+    'Those lanes need their charge voltage changed to 42.0 V. The current lane chargers are set for 54.6 V (48 V packs).');
+  if (!hi.length && !lo.length) add('laneCV', 'ok', 'Every lane matches the lane charger voltage', 'All lanes charge 48 V packs to 54.6 V.');
+
+  if (B.vtop > LIM.laneAcov) add('laneAcov', 'fail', 'Station battery voltage is too high for the lane chargers',
+    `A full station battery reaches ${f1(B.vtop)} V; the lane chargers shut off above about ${LIM.laneAcov} V.`);
+  else if (B.vtop > LIM.laneAcov - 1) add('laneAcov', 'warn', 'Station battery runs close to the lane charger input limit',
+    `Full at ${f1(B.vtop)} V vs about ${LIM.laneAcov} V. Keep the MPPT absorption voltage at or below ${f1(LIM.laneAcov - 1)} V.`);
+  else add('laneAcov', 'ok', 'Station battery voltage suits the lane chargers', `Full at ${f1(B.vtop)} V, limit about ${LIM.laneAcov} V.`);
+
+  /* connectors */
+  const lanesTxt = ls => `Lane${ls.length > 1 ? 's' : ''} ${ls.map(l => l.i + 1).join(', ')}`;
+  const overA = c.lanes.filter(l => l.a > l.connInfo.ratedA);
+  const atA = c.lanes.filter(l => l.a <= l.connInfo.ratedA && l.a >= l.connInfo.ratedA * 0.9);
+  if (overA.length) add('connA', 'fail', `${lanesTxt(overA)}: connector not rated for the lane current`,
+    overA.map(l => `L${l.i + 1} ${l.connInfo.short} is good for about ${l.connInfo.ratedA} A, set to ${l.a} A`).join('. ') + '.');
+  if (atA.length) add('connA', 'warn', `${lanesTxt(atA)}: connector at its current limit`,
+    atA.map(l => `L${l.i + 1} ${l.connInfo.short} at ${l.a} A (rated about ${l.connInfo.ratedA} A)`).join('. ') + '. Use a jack rated for that current continuously.');
+  if (!overA.length && !atA.length) add('connA', 'ok', 'Connectors are rated for their lane current', c.lanes.map(l => `L${l.i + 1} ${l.connInfo.short} ${l.a} A`).join(' · '));
+  const offSet = c.lanes.filter(l => l.connInfo.set !== 'pilot');
+  if (offSet.length) add('connSet', 'info', `Lane${offSet.length > 1 ? 's' : ''} ${offSet.map(l => l.i + 1).join(', ')} use connectors outside the pilot set`,
+    'The pilot connector set is DC5521 + XLR 3-pin. ' + [...new Set(offSet.map(l => l.connInfo.set))].map(s => ({ bench: 'XT60 is the bench connector.', v2: 'GX16-3 and DC5525 are planned for v2.', alt: 'Powerpole is an alternate.', other: 'XT90 is not planned yet.' })[s]).join(' '));
+
+  /* fit to the typical bike */
+  const bk = c.bike;
+  if (c.compatLanes.length === 0) {
+    let why;
+    if (bk.conn.includes('prop') && !bk.adapters) why = `${bk.preset.name.split(' (')[0]} uses a brand-specific charge port, so riders need their own cable or adapter. Tick "Riders bring their own adapter" to model that.`;
+    else if (!c.lanes.some(l => l.voltOk)) why = `No lane is set for ${bk.v} V bikes. Change it under Charging lanes → More options.`;
+    else why = `No lane has a ${bk.conn.map(k => CONNECTORS[k] ? CONNECTORS[k].short : k).join(' or ')} connector.`;
+    add('fit', 'fail', 'No lane can charge this bike', why);
+  } else if (c.compatLanes.length < c.lanes.length) {
+    add('fit', 'info', `${c.compatLanes.length} of ${c.lanes.length} lanes fit this bike`, 'The others need a different connector or pack voltage. Riders of this bike can only use the matching lanes.');
+  } else add('fit', 'ok', 'Every lane fits this bike', `${bk.v} V pack, ${bk.conn.includes('any') || bk.adapters ? 'any connector' : bk.conn.map(k => CONNECTORS[k] ? CONNECTORS[k].short : k).join(' / ')}.`);
+  if (bk.maxA) {
+    const fast = c.compatLanes.filter(l => l.a > bk.maxA);
+    if (fast.length) add('bikeA', 'warn', `Lane current is above what this bike's charger gives`,
+      `${fast.map(l => 'L' + (l.i + 1)).join(', ')} at ${fast[0].a} A; the brand's chargers top out around ${bk.maxA} A. Check the pack's BMS charge limit.`);
+  }
+
+  /* controller channels */
+  if (c.lanes.length > LIM.e2Slots) add('channels', 'warn', `${c.lanes.length} lanes is more than one controller board holds`, `The custom controller has ${LIM.e2Slots} lane slots; this needs a second board. The mux supports up to ${LIM.muxCh} lanes.`);
+  else add('channels', 'ok', 'Controller has room for every lane', `${c.lanes.length} of ${LIM.e2Slots} lane slots.`);
+
+  /* sizing rules */
+  const rule = 3 * bk.wh * c.lanes.length;
+  if (B.usableWh < rule) add('specRule', 'warn', 'Smaller than the team\'s battery rule of thumb',
+    `The spec calls for three times the bike battery per lane: ${fmtWh(rule)}. This battery gives ${fmtWh(B.usableWh)} usable.`);
+  else add('specRule', 'ok', 'Meets the three-times battery rule', `${fmtWh(B.usableWh)} usable vs ${fmtWh(rule)} (3 × ${fmtWh(bk.wh)} × ${c.lanes.length} lanes).`);
+
+  if (pv.n > 0 && !pv.works) add('sun', 'fail', 'Solar is not charging the station battery', 'The MPPT can\'t use these panels as wired. Fix the panel voltage problem above first.');
+  else if (S.use.bikes > 0 && isFinite(c.sunBikes)) {
+    if (c.sunBikes < S.use.bikes) add('sun', 'warn', 'Sun can\'t keep up with the riders you expect',
+      `${S.use.bikes} bikes a day need about ${fmtWh(c.demandWh)}; the sun gives enough for ${(Math.round(c.sunBikes * 10) / 10).toFixed(1)}. The battery drains a bit each day. About ${Math.ceil(c.needStcW / 5) * 5} W of panels would cover it.`);
+    else add('sun', 'ok', 'Sun covers the riders you expect', `Enough for ${(Math.round(c.sunBikes * 10) / 10).toFixed(1)} bikes a day; you expect ${S.use.bikes}.`);
+  }
+  if (S.use.bikes > c.laneCap && c.compatLanes.length) add('laneCap', 'warn', 'Not enough lanes for the riders you expect',
+    `${c.compatLanes.length} matching lane${c.compatLanes.length > 1 ? 's' : ''} × ${Math.floor(c.openH / S.use.dwell)} rider${Math.floor(c.openH / S.use.dwell) === 1 ? '' : 's'} each (${S.use.dwell} h stays over ${c.openH} open hours) = ${c.laneCap} a day. Some riders will find every lane busy.`);
+
+  const order = { fail: 0, warn: 1, info: 2, ok: 3 };
+  out.sort((a, b) => order[a.level] - order[b.level]);
+  return out;
+}
+
+/* ---------- day simulation ---------- */
+function simulate(S, c) {
+  const dt = 5 / 60, days = S.use.days, N = Math.round(days * 24 / dt);
+  const wf = WEATHER[S.use.weather].f, B = c.batt, bk = c.bike;
+  let e = clamp(S.use.startSoc / 100 * B.wh, B.floorWh, B.ceilWh);
+  const lanes = c.lanes.map(l => ({ a: l.a, compat: l.compat, busy: false, soc: 0, leave: 0 }));
+  const arrivals = [];
+  const span = S.use.close - S.use.open;
+  for (let d = 0; d < days; d++) for (let i = 0; i < S.use.bikes; i++) arrivals.push(d * 24 + S.use.open + span * (i + 0.5) / S.use.bikes);
+  let ai = 0;
+  const st = { arrived: 0, served: 0, turned: 0, reached: 0, short: 0, gain: 0, finished: 0, toBikesWh: 0, solarWh: 0, possibleWh: 0, curtailedWh: 0, throttledH: 0, minSoc: 100, startSoc: e / B.wh * 100 };
+  const samples = [];
+  const finish = L => { st.finished++; st.gain += L.soc - bk.arrive; if (L.soc >= bk.target - 0.5) st.reached++; else st.short++; L.busy = false; };
+  for (let k = 0; k < N; k++) {
+    const t = k * dt, h = t % 24, d = Math.floor(t / 24);
+    for (const L of lanes) if (L.busy && t >= L.leave - 1e-9) finish(L);
+    while (ai < arrivals.length && arrivals[ai] <= t + 1e-9) {
+      st.arrived++;
+      const L = lanes.find(x => x.compat && !x.busy);
+      if (L) { L.busy = true; L.soc = bk.arrive; L.leave = arrivals[ai] + S.use.dwell; st.served++; } else st.turned++;
+      ai++;
+    }
+    const pv = pvPower(c, h + dt / 2, wf[d] ?? 1);
+    const want = lanes.map(L => (L.busy && L.soc < bk.target) ? bikeVolts(bk.s, L.soc) * L.a * taper(L.soc) : 0);
+    const demand = want.reduce((a, b) => a + b, 0) / ETA_LANE;
+    const need = demand + c.standbyW;
+    const battAvailW = Math.max(0, e - B.floorWh) * ETA_BATT / dt;
+    const scale = need > 0 ? Math.min(1, (pv + battAvailW) / need) : 1;
+    if (scale < 0.999 && demand > 0) st.throttledH += dt;
+    const used = need * scale, net = pv - used;
+    st.possibleWh += pv * dt;
+    if (net >= 0) {
+      const add = Math.min(net * dt * ETA_BATT, Math.max(0, B.ceilWh - e));
+      e += add;
+      const waste = net * dt - add / ETA_BATT;
+      st.curtailedWh += waste; st.solarWh += pv * dt - waste;
+    } else { e = Math.max(B.floorWh, e + net * dt / ETA_BATT); st.solarWh += pv * dt; }
+    lanes.forEach((L, i) => { if (want[i] > 0) { const wh = want[i] * scale * dt; L.soc = Math.min(100, L.soc + wh / bk.wh * 100); st.toBikesWh += wh; } });
+    const soc = e / B.wh * 100;
+    st.minSoc = Math.min(st.minSoc, soc);
+    samples.push({ t, pv, load: demand * scale, soc,
+      ls: lanes.map((L, i) => L.busy ? (want[i] > 0 ? (scale > 0.02 ? 2 : 3) : 1) : 0),
+      lsoc: lanes.map(L => L.busy ? L.soc : 0) });
+  }
+  lanes.forEach(L => { if (L.busy) { st.finished++; st.gain += L.soc - bk.arrive; if (L.soc >= bk.target - 0.5) st.reached++; else st.short++; } });
+  st.endSoc = e / B.wh * 100;
+  st.avgGain = st.finished ? st.gain / st.finished : 0;
+  return { dt, N, samples, stats: st, days };
+}
+
+function fmtWh(wh) { if (!isFinite(wh)) return '—'; return wh >= 1000 ? (wh >= 10000 ? (wh / 1000).toFixed(1) : (wh / 1000).toFixed(2)) + ' kWh' : Math.round(wh) + ' Wh'; }
+</script>
+
+<!-- ======================================================================
+     UI: controls, cartoon scene, results, charts.
+     ====================================================================== -->
+<script id="ui">
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+const f0 = x => Math.round(x).toLocaleString('en-US');
+const f1 = x => (Math.round(x * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fW = w => w >= 1000 ? f1(w / 1000) + ' kW' : f0(w) + ' W';
+const fH = h => { if (!isFinite(h)) return '—'; const m = Math.round(h * 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
+const money = x => '$' + Number(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hhmm = h => { const hh = Math.floor(h + 1e-6) % 24, mm = Math.floor((h - Math.floor(h + 1e-6)) * 60 + 1e-6); return ((hh % 12) || 12) + ':' + String(Math.max(0, mm)).padStart(2, '0') + (hh < 12 ? ' am' : ' pm'); };
+const hourLabel = h => h === 0 || h === 24 ? '12 am' : h === 12 ? '12 pm' : (h % 12) + (h < 12 ? ' am' : ' pm');
+const socColor = s => s < 30 ? '#D9534A' : s < 65 ? '#F0B429' : '#2F8F55';
+
+let S = defaultState(), CALC = null, SIM = null;
+let curIdx = Math.round(10 / (5 / 60)), playing = false, lastTs = 0, simClock = 10, showPassing = false;
+
+/* ---------- state from link ---------- */
+try {
+  if (location.hash.startsWith('#s=')) S = sanitize(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))));
+} catch (e) { S = defaultState(); }
+if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
+
+/* ---------- build static option lists ---------- */
+function opts(sel, list, cur) { sel.innerHTML = ''; list.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; if (String(v) === String(cur)) o.selected = true; sel.appendChild(o); }); }
+function buildStatic() {
+  opts($('#bikePreset'), EBIKES.map(b => [b.id, b.name]), S.bike.preset);
+  opts($('#battPreset'), Object.entries(BATTS).map(([k, b]) => [k, b.name]), S.batt.preset);
+  opts($('#panelPreset'), Object.entries(PANELS).map(([k, p]) => [k, p.name + (p.est ? ' · specs est.' : '')]), S.solar.preset);
+  opts($('#mpptSel'), Object.entries(MPPTS).map(([k, m]) => [k, m.name]), S.solar.mppt);
+  opts($('#seasonSel'), Object.entries(SEASONS).map(([k, s]) => [k, s.name]), S.site.season);
+  opts($('#weatherSel'), Object.entries(WEATHER).map(([k, w]) => [k, w.name]), S.use.weather);
+  const hours = Array.from({ length: 25 }, (_, h) => [h, hourLabel(h)]);
+  opts($('#openSel'), hours.slice(0, 24), S.use.open);
+  opts($('#closeSel'), hours.slice(1), S.use.close);
+}
+
+/* ---------- binding ---------- */
+const getP = p => p.split('.').reduce((o, k) => o[k], S);
+const setP = (p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
+function syncInputs() {
+  $$('[data-bind]').forEach(el => {
+    const v = getP(el.dataset.bind);
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (document.activeElement !== el) el.value = v == null ? '' : v;
+  });
+  $$('[data-stepper]').forEach(st => {
+    const v = getP(st.dataset.stepper), mn = +st.dataset.min, mx = +st.dataset.max;
+    st.querySelector('output').textContent = v;
+    st.querySelector('[data-d="-1"]').disabled = v <= mn;
+    st.querySelector('[data-d="1"]').disabled = v >= mx;
+  });
+  $('#bikePreset').value = S.bike.preset; $('#battPreset').value = S.batt.preset; $('#panelPreset').value = S.solar.preset;
+  $('#battCustom').hidden = S.batt.preset !== 'custom';
+  $('#panelCustom').hidden = S.solar.preset !== 'custom';
+  $('#o-arrive').textContent = S.bike.arrive + '%';
+  $('#o-target').textContent = S.bike.target + '%';
+  $('#o-dod').textContent = `${(100 - S.batt.dod) / 2}–${100 - (100 - S.batt.dod) / 2}%`;
+  $('#o-psh').textContent = f1(S.site.psh) + ' h';
+  $('#o-derate').textContent = S.site.derate + '%';
+  $('#o-dwell').textContent = S.use.dwell + ' h';
+  $('#o-start').textContent = S.use.startSoc + '%';
+  const vs = new Set(S.lanes.list.slice(0, S.lanes.count).map(l => l.v));
+  $('#laneVolt').value = vs.size === 1 ? String([...vs][0]) : 'mixed';
+  const bp = EBIKES.find(b => b.id === S.bike.preset) || EBIKES[0];
+  $('#adapterRow').hidden = bp.conn.includes('any') && !S.bike.adapters;
+}
+function onBind(el) {
+  const p = el.dataset.bind;
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.type === 'number' || el.type === 'range' || el.hasAttribute('data-num')) {
+    if (v === '' && p.startsWith('cost.')) v = null;
+    else { v = Number(v); if (!isFinite(v)) return; const b = BOUNDS[p]; if (b) v = clamp(v, b[0], b[1]); }
+  }
+  setP(p, v);
+  if (p === 'bike.v' || p === 'bike.ah') { S.bike.preset = 'custom'; }
+  if (p === 'bike.arrive' && S.bike.target <= S.bike.arrive) S.bike.target = Math.min(100, S.bike.arrive + 5);
+  if (p === 'bike.target' && S.bike.target <= S.bike.arrive) S.bike.arrive = Math.max(0, S.bike.target - 5);
+  if (p === 'use.open' && S.use.close <= S.use.open) S.use.close = S.use.open + 1;
+  if (p === 'use.close' && S.use.close <= S.use.open) S.use.open = S.use.close - 1;
+  if (p === 'site.season') S.site.psh = SEASONS[S.site.season].psh;
+  if (p === 'solar.mppt') S.cost.mppt = INTERNAL.cost.mppt[S.solar.mppt] ?? null;
+  if (p.startsWith('batt.') && ['batt.s', 'batt.p', 'batt.cellAh'].includes(p)) S.batt.ah = S.batt.p * S.batt.cellAh;
+  update();
+}
+function applyBikePreset(id) {
+  const b = EBIKES.find(x => x.id === id); if (!b) return;
+  S.bike.preset = id; if (id !== 'custom') { S.bike.v = b.v; S.bike.ah = b.ah; }
+  update(true);
+}
+function applyBattPreset(id) {
+  const b = BATTS[id]; if (!b) return;
+  S.batt.preset = id; S.batt.chem = b.chem; S.batt.s = b.s; S.batt.ah = b.ah; S.batt.bmsA = b.bmsA;
+  if (b.p) { S.batt.p = b.p; S.batt.cellAh = b.cellAh; }
+  S.batt.dod = b.chem === 'lfp' ? 90 : 80;
+  S.cost.batt = INTERNAL.cost.batt[id] ?? null;
+  update(true);
+}
+function applyPanelPreset(id) {
+  const p = PANELS[id]; if (!p) return;
+  S.solar.preset = id;
+  if (id !== 'custom') { S.solar.w = p.w; S.solar.voc = p.voc; S.solar.vmp = p.vmp; S.solar.isc = p.isc; }
+  S.cost.panel = INTERNAL.cost.panel[id] ?? null;
+  update(true);
+}
+
+/* ---------- lane rows ---------- */
+function renderLaneRows() {
+  const box = $('#laneRows'); box.innerHTML = '';
+  const plug = { dc5521: 'DC5521 barrel', xlr: 'XLR 3-pin', xt60: 'XT60', anderson: 'Powerpole', xt90: 'XT90', gx16: 'GX16-3 (v2)', dc5525: 'DC5525 (v2)' };
+  const speed = { 1: '1 A', 2: '2 A · slow', 3: '3 A · normal', 4: '4 A', 5: '5 A · fast' };
+  CALC.lanes.forEach((l, i) => {
+    const row = document.createElement('div'); row.className = 'lane-row';
+    const conn = Object.keys(CONNECTORS).map(k => `<option value="${k}"${k === l.conn ? ' selected' : ''}>${plug[k]}</option>`).join('');
+    const amps = [1, 2, 3, 4, 5].map(a => `<option value="${a}"${a === l.a ? ' selected' : ''}>${speed[a]}</option>`).join('');
+    const why = l.compat ? 'Fits this bike' : (!l.voltOk ? `Set for ${l.v} V bikes` : 'Wrong plug for this bike');
+    row.innerHTML = `<b>L${i + 1}</b>
+      <select aria-label="Lane ${i + 1} plug" data-lane="${i}" data-k="conn">${conn}</select>
+      <select aria-label="Lane ${i + 1} charging speed" data-lane="${i}" data-k="a">${amps}</select>
+      <span class="dot${l.compat ? '' : ' no'}" data-calc="lane:${i}" tabindex="0" role="img" aria-label="${why}"></span>`;
+    box.appendChild(row);
+  });
+}
+
+/* ---------- readouts ---------- */
+function renderReadouts() {
+  const c = CALC, b = c.bike, B = c.batt, pv = c.pv;
+  $('#bikeReadout').innerHTML = `${cs('bikeWh', `Adds <b>${fmtWh(b.sessionWh)}</b> per visit`)} · ${cs('chargeTime', `about <b>${fH(c.session.hours)}</b> at ${c.refA} A`)}`;
+  $('#laneReadout').innerHTML = `${cs('fit', `<b>${c.compatLanes.length} of ${c.lanes.length}</b> lanes fit this bike`)} · ${cs('peakW', `<b>${fW(c.peakW)}</b> with every lane on`)}`;
+  $('#battReadout').innerHTML = `${cs('battWh', `<b>${fmtWh(B.wh)}</b>, ${fmtWh(B.usableWh)} usable`)} · ${cs('battBikes', `about <b>${nbr(c.battBikes)}</b> charges with no sun`)}`;
+  $('#solarReadout').innerHTML = pv.n === 0 ? 'No panels: the station runs on its battery alone.' :
+    `${cs('solarDay', `<b>${fW(pv.stcW)}</b> of panels, about <b>${fmtWh(c.dailySolarWh)}</b> a day`)} · ${cs('mppt', `${pv.q} × ${pv.mppt.short} controller`)}`;
+  $('#siteReadout').innerHTML = `${cs('term:psh', `<b>${f1(c.site.psh)}</b> sun-hours`)} · ${cs('verdict', `<b>${S.use.bikes}</b> riders, ${hourLabel(S.use.open)}–${hourLabel(S.use.close)}, ${S.use.dwell} h each`)}`;
+}
+function cs(key, html) { return `<span class="calc" data-calc="${key}" tabindex="0">${html}</span>`; }
+
+/* ---------- results ---------- */
+function renderResults() {
+  const c = CALC, st = SIM.stats;
+  const sus = Math.min(c.sunBikes, c.laneCap);
+  const lim = c.compatLanes.length === 0 ? 'none' : c.sunBikes <= c.laneCap ? 'solar' : 'lanes';
+  const nb = x => isFinite(x) ? (x >= 10 ? f0(x) : f1(x)) : '—';
+  if (lim === 'none') { $('#verdict').innerHTML = 'No lane can charge this bike yet.'; $('#verdictSub').textContent = 'Change a lane\'s connector or pack voltage, or let riders bring an adapter.'; }
+  else {
+    $('#verdict').innerHTML = `On sun alone this station can keep up with about ${cs('verdict', `<em>${nb(sus)} charges a day</em>`)} (${c.bike.arrive}→${c.bike.target}% each).`;
+    const nFail = c.checks.filter(x => x.level === 'fail').length;
+    $('#verdictSub').textContent = (lim === 'solar'
+      ? `Solar is the limit. A full station battery adds ${nb(c.battBikes)} more charges for a cloudy day or a busy event.`
+      : `Lanes are the limit (${c.compatLanes.length} matching × ${S.use.dwell} h stays). Solar alone could cover ${nb(c.sunBikes)} a day.`) +
+      (nFail ? ` But fix the ${nFail} problem${nFail > 1 ? 's' : ''} in the sizing checks first: these numbers assume it's wired safely.` : '');
+  }
+  const tiles = [
+    ['sunBikes', 'Charges a day on sun', nb(c.sunBikes), `${fmtWh(c.perBikeWh)} each`],
+    ['battBikes', 'Charges from a full battery', nb(c.battBikes), 'With no sun at all'],
+    ['chargeTime', 'Time per charge', fH(c.session.hours), `${c.bike.arrive}→${c.bike.target}% at ${c.refA} A`],
+    ['solarDay', 'Solar per day', fmtWh(c.dailySolarWh), c.pv.n ? `${c.site.season.name}` : 'No panels'],
+    ['peakW', 'Peak draw, all lanes', fW(c.peakW), `${f1(c.iLoad)} A from the battery`],
+  ];
+  if (c.bom) tiles.push(['cost', 'Parts cost', '$' + f0(c.bom.total), c.bom.unpriced ? `+ ${c.bom.unpriced} unpriced item${c.bom.unpriced > 1 ? 's' : ''}` : 'Every part priced']);
+  else tiles.push(['area', 'Panel area', c.pv.n ? f0(c.pv.area * 10.764) + ' ft²' : '—', `${c.pv.n} panel${c.pv.n === 1 ? '' : 's'}`]);
+  $('#tiles').innerHTML = tiles.map(([key, k, v, s]) => `<div class="tile calc" data-calc="${key}" tabindex="0"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+
+  const recs = [];
+  if (S.use.bikes > 0) {
+    recs.push(`For <b>${S.use.bikes}</b> riders a day you need about ${cs('needPV', `<b>${f0(Math.ceil(c.needStcW / 5) * 5)} W</b> of panels`)} (you have ${f0(c.pv.stcW)} W).`);
+    recs.push(`To ride out one overcast day: about ${cs('needBatt', `<b>${fmtWh(c.needBattWh)}</b> of battery`)} (you have ${fmtWh(c.batt.wh)}).`);
+  }
+  const fails = c.checks.filter(x => x.level === 'fail').length, warns = c.checks.filter(x => x.level === 'warn').length;
+  recs.push(fails ? `<b>${fails} problem${fails > 1 ? 's' : ''}</b> and ${warns} caution${warns === 1 ? '' : 's'} in the sizing checks below.` : warns ? `No problems; ${warns} caution${warns === 1 ? '' : 's'} in the sizing checks below.` : 'Every sizing check passes.');
+  $('#recs').innerHTML = '<ul>' + recs.map(r => `<li>${r}</li>`).join('') + '</ul>';
+
+  /* checks */
+  const ic = { ok: '✓', warn: '!', fail: '✕', info: 'i' }, lv = { ok: 'OK', warn: 'Caution', fail: 'Problem', info: 'Note' };
+  const list = c.checks.filter(x => showPassing || x.level !== 'ok');
+  $('#checks').innerHTML = list.map(x => `<li class="chk ${x.level}"><span class="ic" aria-hidden="true">${ic[x.level]}</span><div><b><span class="lvl">${lv[x.level]}</span>${esc(x.title)}</b><p>${esc(x.detail)}</p>${x.note ? `<p class="note">${esc(x.note)}</p>` : ''}</div></li>`).join('') || '<li class="muted">Nothing to flag.</li>';
+  const nOk = c.checks.filter(x => x.level === 'ok').length;
+  $('#chkToggle').textContent = showPassing ? 'Hide passing checks' : `Show ${nOk} passing check${nOk === 1 ? '' : 's'}`;
+  /* one-line status shown when a section is collapsed */
+  $('#checksMeta').textContent = fails || warns ? [fails && `${fails} problem${fails > 1 ? 's' : ''}`, warns && `${warns} caution${warns > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'All checks pass';
+  $('#simMeta').textContent = `${st.served} plugged in · ${st.turned} turned away · battery low ${Math.round(st.minSoc)}%`;
+  const bm = $('#bomMeta'); if (bm && c.bom) bm.textContent = money(c.bom.total);
+
+  /* simulation summary */
+  const days = SIM.days;
+  $('#simLede').textContent = `${days} day${days > 1 ? 's' : ''} · ${WEATHER[S.use.weather].name.toLowerCase()} · ${S.use.bikes} riders a day, ${hourLabel(S.use.open)}–${hourLabel(S.use.close)}, ${S.use.dwell} h each.`;
+  const stats = [
+    ['served', st.served, 'bikes plugged in'],
+    ['turned', st.turned, 'turned away (lanes full)'],
+    ['reached', st.reached, `reached ${c.bike.target}%`],
+    ['gain', st.finished ? f0(st.avgGain) + '%' : '—', 'average charge gained'],
+    ['toBikes', fmtWh(st.toBikesWh), 'into bike batteries'],
+    ['minSoc', Math.round(st.minSoc) + '%', 'station battery low point'],
+    ['wasted', fmtWh(st.curtailedWh), 'sun wasted (battery full)'],
+    ['slowed', fH(st.throttledH), 'lanes slowed (battery empty)'],
+  ];
+  $('#simStats').innerHTML = stats.map(([key, v, k]) => `<div class="stat calc" data-calc="sim:${key}" tabindex="0"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+
+  /* hour table */
+  const rows = [];
+  const per = Math.round(1 / SIM.dt);
+  for (let k = 0; k < SIM.samples.length; k += per) {
+    const sl = SIM.samples.slice(k, k + per);
+    const pvA = sl.reduce((a, s) => a + s.pv, 0) / sl.length, ldA = sl.reduce((a, s) => a + s.load, 0) / sl.length;
+    const s0 = SIM.samples[k];
+    rows.push(`<tr><td>Day ${Math.floor(s0.t / 24) + 1} · ${hourLabel(Math.round(s0.t % 24))}</td><td>${f0(pvA)}</td><td>${f0(ldA)}</td><td>${f0(s0.soc)}%</td><td>${s0.ls.filter(x => x > 0).length}</td></tr>`);
+  }
+  $('#hourTable').innerHTML = `<thead><tr><th>Hour</th><th>Solar in (W, avg)</th><th>To bikes (W, avg)</th><th>Battery</th><th>Bikes plugged in</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+
+  /* BOM */
+  if (c.bom && $('#bomTable')) {
+    let html = '<thead><tr><th>Item</th><th>Mfr / part</th><th>Qty</th><th>Unit</th><th>Ext</th></tr></thead><tbody>';
+    let sub = '';
+    c.bom.rows.forEach(r => {
+      if (r.sub !== sub) { sub = r.sub; html += `<tr class="sub"><td colspan="5">${esc(sub)}</td></tr>`; }
+      html += `<tr><td style="white-space:normal">${esc(r.desc)}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}</td><td style="white-space:normal;text-align:left">${esc([r.mfr, r.pn].filter(Boolean).join(' · '))}</td><td>${r.qty}</td><td>${r.unit == null ? '<span class="muted">—</span>' : money(r.unit)}</td><td>${r.ext == null ? '<span class="muted">—</span>' : money(r.ext)}</td></tr>`;
+    });
+    html += `</tbody><tfoot><tr><td colspan="4">Total${c.bom.unpriced ? ` (${c.bom.unpriced} item${c.bom.unpriced > 1 ? 's' : ''} unpriced)` : ''}</td><td>${money(c.bom.total)}</td></tr></tfoot>`;
+    $('#bomTable').innerHTML = html;
+  }
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
+
+/* ======================================================================
+   HOVER MATH: every [data-calc] element explains how its number is worked out.
+   Rows are [label, the arithmetic, result].
+   ====================================================================== */
+const pct = x => { const p = x * 100; return (Math.abs(p - Math.round(p)) < 0.05 ? Math.round(p) : p.toFixed(1)) + '%'; };
+const nbr = x => isFinite(x) ? (x >= 10 ? f0(x) : f1(x)) : '—';
+const TERMS = {
+  laneV: ['Bike voltage the lanes charge', 'Each lane charger stops at one voltage: 54.6 V for 48 V bikes. A bike only fits a lane set for its own battery voltage.'],
+  dod: ['Usable range', 'The station never drains its battery to 0% or fills it to 100%. Staying in the middle makes the cells last years longer. 80% means it uses 10% to 90%.'],
+  bms: ['BMS limit', 'The battery\'s own protection board cuts power above this current. Use the rating printed on it. 0 means unknown.'],
+  breaker: ['Main breaker', 'The breaker or fuse between the station battery and the rest of the station. It has to carry the worst case: every lane on with a low battery, or full sun charging the battery.'],
+  series: ['Wiring', 'Panels in series add their voltages. Side by side (parallel) they add their currents. The charge controller has a limit on both.'],
+  mppt: ['Charge controller (MPPT)', 'Takes the panels\' power and charges the station battery at the right voltage. Each model has a maximum panel voltage, panel current and power.'],
+  psh: ['Peak sun hours', 'The day\'s sunshine squeezed into hours of full midday sun. A 345 W panel with 5.6 sun-hours makes about 345 × 5.6 = 1,932 Wh before losses.'],
+  derate: ['Panel output after losses', 'Panels make less than their label because of heat, dust, angle and wiring. 80% is a common rule of thumb.'],
+  startSoc: ['Station battery at the start', 'How full the station battery is at midnight before day 1 of the simulation.'],
+  weather: ['Weather', 'Clouds scale the sun down: an overcast day is 30% of a sunny one, partly cloudy 60%.'],
+  dwell: ['Each rider stays', 'How long a rider leaves the bike plugged in. The lane stays busy that whole time, even after the bike is full.'],
+  season: ['Time of year', 'Sets sunrise, sunset and typical peak sun hours for North County San Diego.'],
+};
+function explain(key) {
+  const c = CALC, b = c.bike, B = c.batt, pv = c.pv, st = SIM.stats;
+  const perBike = fmtWh(c.perBikeWh);
+  if (key.startsWith('term:')) { const t = TERMS[key.slice(5)]; return t ? { t: t[0], text: t[1] } : null; }
+  if (key.startsWith('lane:')) {
+    const l = c.lanes[+key.slice(5)]; if (!l) return null;
+    const ses = chargeSession(b, l.a, b.arrive, b.target);
+    return { t: `Lane ${l.i + 1}: ${l.connInfo.name}`,
+      text: l.compat ? 'Fits this bike.' : !l.voltOk ? `Doesn't fit: set for ${l.v} V bikes, this bike is ${b.v} V.` : `Doesn't fit: this bike doesn't use a ${l.connInfo.short} plug.`,
+      rows: [['Power from the station', `${l.cv} V × ${l.a} A ÷ ${pct(ETA_LANE)} efficiency`, fW(l.pIn)],
+        ['Current from a low battery', `${fW(l.pIn)} ÷ ${f1(B.vlow)} V`, f1(l.iIn) + ' A'],
+        ['One charge here', `${b.arrive}→${b.target}% at ${l.a} A`, fH(ses.hours)]],
+      note: `Plug good for about ${l.connInfo.ratedA} A. Used by: ${l.connInfo.brands}.` };
+  }
+  if (key.startsWith('sim:')) {
+    const k = key.slice(4), days = SIM.days;
+    const defs = {
+      served: { t: 'Bikes plugged in', rows: [['Riders who showed up', `${S.use.bikes} a day × ${days} day${days > 1 ? 's' : ''}`, String(st.arrived)], ['Found a free matching lane', '', String(st.served)]] },
+      turned: { t: 'Turned away', text: 'Riders who arrived while every matching lane was busy.', rows: [['Showed up − plugged in', `${st.arrived} − ${st.served}`, String(st.turned)]] },
+      reached: { t: `Reached ${b.target}%`, text: `Riders at ${b.target}% or more when they left. The rest left before they were full or the station ran low.`, rows: [['Reached it', `of ${st.finished} riders`, String(st.reached)]] },
+      gain: { t: 'Average charge gained', text: `Charge when leaving minus the ${b.arrive}% they arrived with, averaged over every rider.`, rows: [['Average', `${f0(st.gain)} percentage points ÷ ${st.finished} riders`, f0(st.avgGain) + '%']] },
+      toBikes: { t: 'Into bike batteries', rows: [['Energy into the bikes', '', fmtWh(st.toBikesWh)], ['Taken from the station', `${fmtWh(st.toBikesWh)} ÷ ${pct(ETA_LANE)} charger efficiency`, fmtWh(st.toBikesWh / ETA_LANE)]] },
+      minSoc: { t: 'Station battery low point', text: `The lowest the station battery got. It never goes below ${B.floorPct}%, the bottom of its usable range.` },
+      wasted: { t: 'Sun wasted', text: `Solar the panels could have made while the battery was already at ${B.ceilPct}%, the top of its usable range.`,
+        rows: [['Panels could make', '', fmtWh(st.possibleWh)], ['Actually used', '', fmtWh(st.solarWh)], ['Wasted', `${fmtWh(st.possibleWh)} − ${fmtWh(st.solarWh)}`, fmtWh(st.curtailedWh)]] },
+      slowed: { t: 'Lanes slowed', text: `Time the battery sat at its ${B.floorPct}% floor and the sun couldn't power every lane at full speed.` },
+    };
+    return defs[k] || null;
+  }
+  switch (key) {
+    case 'bikeWh': return { t: 'Energy per visit', rows: [
+      ['Battery energy', `${b.v} V × ${f1(b.ah)} Ah`, fmtWh(b.wh)],
+      ['Charge added', `${fmtWh(b.wh)} × (${b.target}% − ${b.arrive}%)`, fmtWh(b.sessionWh)],
+      ['Taken from the station', `${fmtWh(b.sessionWh)} ÷ ${pct(ETA_LANE)} charger efficiency`, perBike]],
+      note: S.bike.preset === 'custom' ? '' : b.preset.note };
+    case 'chargeTime': {
+      const A = c.refA, top = Math.min(b.target, 80), rows = [];
+      if (b.arrive < top) {
+        const vAvg = bikeVolts(b.s, (b.arrive + top) / 2), wh = b.wh * (top - b.arrive) / 100;
+        rows.push(['Charging power', `${f1(vAvg)} V (average while charging) × ${A} A`, fW(vAvg * A)]);
+        rows.push([`${b.arrive}→${top}% at full speed`, `${fmtWh(wh)} ÷ ${fW(vAvg * A)}`, fH(wh / (vAvg * A))]);
+      }
+      if (b.target > 80) {
+        const t1 = b.arrive < 80 ? chargeSession(b, A, b.arrive, 80).hours : 0;
+        rows.push([`${Math.max(80, b.arrive)}→${b.target}%, slowing down`, 'chargers ease off near full', fH(c.session.hours - t1)]);
+        rows.push(['Total', '', fH(c.session.hours)]);
+      }
+      return { t: 'Time per charge', rows, note: `At ${A} A (lane ${c.compatLanes.length ? c.compatLanes[0].i + 1 : 1}). A full 0→100% charge takes ${fH(c.fullSession.hours)}.` };
+    }
+    case 'fit': return { t: 'Which lanes fit this bike',
+      text: `This bike has a ${b.v} V battery and ${b.conn.includes('any') || b.adapters ? 'is treated as fitting any plug' : b.conn.includes('prop') ? 'its own brand plug' : 'a ' + b.conn.map(k => CONNECTORS[k].short).join(' or ') + ' plug'}.`,
+      rows: c.lanes.map(l => [`Lane ${l.i + 1}`, `${l.connInfo.short}, ${l.v} V bikes`, l.compat ? 'fits' : !l.voltOk ? 'wrong voltage' : 'wrong plug']) };
+    case 'peakW': {
+      const rows = c.lanes.slice(0, 4).map(l => [`Lane ${l.i + 1}`, `${l.cv} V × ${l.a} A ÷ ${pct(ETA_LANE)}`, fW(l.pIn)]);
+      if (c.lanes.length > 4) rows.push([`Lanes 5–${c.lanes.length}`, 'worked out the same way', fW(c.lanes.slice(4).reduce((a, l) => a + l.pIn, 0))]);
+      rows.push(['Controller, meters, MPPT', `${STANDBY_BASE} W + ${STANDBY_LANE} W × ${c.lanes.length} lanes`, fW(c.standbyW)]);
+      rows.push(['Everything on at once', '', fW(c.peakW)]);
+      rows.push(['Current from a low battery', `${fW(c.peakW)} ÷ ${f1(B.vlow)} V`, f1(c.iLoad) + ' A']);
+      return { t: 'Peak draw', rows, note: 'Each lane is counted at full speed near the end of a charge, when the bike\'s voltage is highest.' };
+    }
+    case 'battWh': {
+      const rows = [['Voltage', `${B.s} cells in series × ${CHEM[B.chem].nom} V`, f1(B.vnom) + ' V']];
+      if (S.batt.preset === 'custom') rows.push(['Amp-hours per battery', `${S.batt.p} cells in parallel × ${S.batt.cellAh} Ah`, f1(B.ahPack) + ' Ah']);
+      rows.push(['Energy', `${f1(B.vnom)} V × ${f1(B.ahPack)} Ah × ${B.packs} batter${B.packs > 1 ? 'ies' : 'y'}`, fmtWh(B.wh)]);
+      rows.push(['Usable', `${fmtWh(B.wh)} × ${B.dod}% (kept between ${B.floorPct}% and ${B.ceilPct}%)`, fmtWh(B.usableWh)]);
+      return { t: 'Station battery', rows, note: S.batt.preset === 'custom' ? '' : BATTS[S.batt.preset].note };
+    }
+    case 'battBikes': return { t: 'Charges from a full battery', rows: [
+      ['Usable energy', `${fmtWh(B.wh)} × ${B.dod}%`, fmtWh(B.usableWh)],
+      ['After battery losses', `${fmtWh(B.usableWh)} × ${pct(ETA_BATT)}`, fmtWh(B.usableWh * ETA_BATT)],
+      ['Charges', `${fmtWh(B.usableWh * ETA_BATT)} ÷ ${perBike} each`, nbr(c.battBikes)]], note: 'With no sun at all, starting from the top of the usable range.' };
+    case 'solarDay': {
+      if (!pv.n) return { t: 'Solar per day', text: 'No panels, so the station runs on its battery alone.' };
+      if (!pv.works) return { t: 'Solar per day', text: 'The charge controller can\'t use these panels as wired, so nothing reaches the battery. The sizing checks say why.' };
+      const raw = pv.stcW * c.site.psh * c.site.derate;
+      const rows = [['Panels', `${pv.used} × ${pv.panel.w} W`, fW(pv.stcW)],
+        ['Energy a day', `${fW(pv.stcW)} × ${f1(c.site.psh)} sun-hours × ${pct(c.site.derate)} after losses`, fmtWh(raw)]];
+      if (c.dailySolarWh < raw - 1) rows.push(['Charge controller limit', `capped at ${fW(pv.capW)} around noon`, fmtWh(c.dailySolarWh)]);
+      return { t: 'Solar per day', rows, note: `${c.site.season.name}, sunny. Clouds cut this down.${pv.leftover ? ` ${pv.leftover} panel${pv.leftover > 1 ? 's are' : ' is'} left over and not counted.` : ''}` };
+    }
+    case 'sunBikes': {
+      const net = Math.max(0, c.dailySolarWh - c.standbyW * 24);
+      return { t: 'Charges a day on sun', rows: [
+        ['Solar per day', '', fmtWh(c.dailySolarWh)],
+        ['Minus what the station uses itself', `${fmtWh(c.dailySolarWh)} − ${f1(c.standbyW)} W × 24 h`, fmtWh(net)],
+        ['After battery losses', `${fmtWh(net)} × ${pct(ETA_BATT)}`, fmtWh(net * ETA_BATT)],
+        ['Charges', `${fmtWh(net * ETA_BATT)} ÷ ${perBike} each`, nbr(c.sunBikes)]] };
+    }
+    case 'verdict': {
+      const perLane = Math.floor(c.openH / Math.max(0.25, S.use.dwell) + 1e-9);
+      return { t: 'How many charges a day', rows: [
+        ['Sun can cover', 'see "Charges a day on sun"', nbr(c.sunBikes)],
+        ['Lanes can serve', `${c.compatLanes.length} matching lane${c.compatLanes.length === 1 ? '' : 's'} × ${perLane} rider${perLane === 1 ? '' : 's'} each`, String(c.laneCap)],
+        ['Station keeps up with', 'whichever is smaller', nbr(Math.min(c.sunBikes, c.laneCap))]],
+        note: `One lane serves ${perLane} rider${perLane === 1 ? '' : 's'} a day: ${c.openH} open hours ÷ ${S.use.dwell} h each, rounded down.` };
+    }
+    case 'needPV': {
+      const need = S.use.bikes * c.perBikeWh / ETA_BATT + c.standbyW * 24;
+      return { t: 'Panels needed', rows: [
+        ['Energy a day', `${S.use.bikes} × ${perBike} ÷ ${pct(ETA_BATT)} + ${fmtWh(c.standbyW * 24)} for the station itself`, fmtWh(need)],
+        ['Panel watts', `${fmtWh(need)} ÷ (${f1(c.site.psh)} sun-hours × ${pct(c.site.derate)})`, f0(c.needStcW) + ' W']],
+        note: 'Rounded up to the next 5 W.' };
+    }
+    case 'needBatt': {
+      const day = S.use.bikes * c.perBikeWh / ETA_BATT;
+      return { t: 'Battery for an overcast day', rows: [
+        ['A day of charging', `${S.use.bikes} × ${perBike} ÷ ${pct(ETA_BATT)}`, fmtWh(day)],
+        ['Battery size', `${fmtWh(day)} ÷ ${B.dod}% usable range`, fmtWh(c.needBattWh)]],
+        note: 'Assumes almost no sun that day.' };
+    }
+    case 'area': return { t: 'Panel area', rows: [['Area', `${pv.n} × ${pv.panel.m2} m²`, `${f1(pv.area)} m² (${f0(pv.area * 10.764)} ft²)`]] };
+    case 'mppt': {
+      const m = pv.mppt;
+      if (!pv.n) return { t: m.name, text: 'No panels connected.' };
+      return { t: `${pv.q} × ${m.name}`, rows: [
+        ['Panels on each controller', `${pv.spm} string${pv.spm === 1 ? '' : 's'} × ${pv.ser} × ${pv.panel.w} W`, fW(pv.wPerM)],
+        ['Controller rating at 48 V', '', fW(m.nom48)],
+        ['Panel voltage, cold morning', `${pv.ser} × ${pv.panel.voc} V × ${(1 + pv.panel.tvoc * 25).toFixed(2)}`, `${f1(pv.vocCold)} V (limit ${m.maxV} V)`],
+        ['Charging current into the battery', pv.works ? `${fW(Math.min(pv.capW, pv.stcW * c.site.derate))} ÷ ${f1(B.vnom)} V` : 'not working as wired', f1(pv.ichg) + ' A']] };
+    }
+    case 'cost': {
+      if (!c.bom) return null;
+      const by = {}; c.bom.rows.forEach(r => { by[r.sub] = (by[r.sub] || 0) + (r.ext || 0); });
+      const rows = Object.entries(by).map(([k, v]) => [k, '', money(v)]);
+      rows.push(['Total', '', money(c.bom.total)]);
+      return { t: 'Parts cost', rows, note: c.bom.unpriced ? `${c.bom.unpriced} item${c.bom.unpriced > 1 ? 's have' : ' has'} no price yet.` : 'Full list in the bill of materials below.' };
+    }
+  }
+  return null;
+}
+function tipHTML(info) {
+  let h = `<div class="ct-t">${esc(info.t)}</div>`;
+  if (info.text) h += `<p>${esc(info.text)}</p>`;
+  (info.rows || []).forEach(([l, e, r]) => {
+    h += `<div class="ct-r"><span class="ct-l">${esc(l)}</span><span class="ct-e">${e ? esc(e) + (r != null && r !== '' ? ' = ' : '') : ''}${r != null && r !== '' ? `<b>${esc(r)}</b>` : ''}</span></div>`;
+  });
+  if (info.note) h += `<p class="ct-n">${esc(info.note)}</p>`;
+  return h;
+}
+const CT = document.createElement('div'); CT.className = 'ct'; CT.setAttribute('role', 'tooltip'); document.body.appendChild(CT);
+let ctEl = null;
+function placeCalc(x, y, r) {
+  const w = CT.offsetWidth, h = CT.offsetHeight;
+  let left = x, top = y;
+  if (left + w > innerWidth - 8) left = innerWidth - w - 8;
+  if (left < 8) left = 8;
+  if (top + h > innerHeight - 8) top = (r ? r.top : y - 24) - h - 8;
+  if (top < 8) top = 8;
+  CT.style.left = left + 'px'; CT.style.top = top + 'px';
+}
+function showCalc(el, ev) {
+  let info = null; try { info = explain(el.dataset.calc); } catch (e) { info = null; }
+  if (!info) return hideCalc();
+  ctEl = el; CT.innerHTML = tipHTML(info); CT.classList.add('show');
+  if (el instanceof SVGElement && ev && ev.clientX != null) placeCalc(ev.clientX + 14, ev.clientY + 18);
+  else { const r = el.getBoundingClientRect(); placeCalc(r.left, r.bottom + 8, r); }
+}
+function hideCalc() { ctEl = null; CT.classList.remove('show'); }
+const calcTarget = t => (t && t.closest) ? t.closest('[data-calc]') : null;
+document.addEventListener('mouseover', e => { const el = calcTarget(e.target); if (el) { if (el !== ctEl) showCalc(el, e); } else if (ctEl) hideCalc(); });
+document.addEventListener('mousemove', e => { if (ctEl && ctEl instanceof SVGElement) placeCalc(e.clientX + 14, e.clientY + 18); });
+document.addEventListener('focusin', e => { const el = calcTarget(e.target); if (el) showCalc(el); else if (ctEl) hideCalc(); });
+document.addEventListener('click', e => { const el = calcTarget(e.target); if (el && !(el instanceof SVGElement)) showCalc(el); else if (!el && ctEl) hideCalc(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCalc(); });
+window.addEventListener('scroll', hideCalc, true);
+
+/* ======================================================================
+   CARTOON SCENE
+   ====================================================================== */
+const INK = '#1B2A22';
+let SC = null; // geometry of the current scene
+function connIcon(k, x, y, s = 1) {
+  const g = (inner) => `<g transform="translate(${x},${y}) scale(${s})">${inner}</g>`;
+  switch (k) {
+    case 'dc5521': return g(`<rect x="-7" y="-4" width="14" height="8" rx="4" fill="#2A2F33" stroke="${INK}" stroke-width="1.5"/><rect x="5" y="-1.5" width="5" height="3" rx="1" fill="#B9C0C4"/>`);
+    case 'dc5525': return g(`<rect x="-7" y="-4" width="14" height="8" rx="4" fill="#6B7479" stroke="${INK}" stroke-width="1.5"/><rect x="5" y="-1.8" width="5" height="3.6" rx="1" fill="#B9C0C4"/>`);
+    case 'xlr': return g(`<circle r="7" fill="#2A2F33" stroke="${INK}" stroke-width="1.5"/><circle cx="-2.5" cy="-1.5" r="1.2" fill="#E8E2D0"/><circle cx="2.5" cy="-1.5" r="1.2" fill="#E8E2D0"/><circle cx="0" cy="2.5" r="1.2" fill="#E8E2D0"/>`);
+    case 'gx16': return g(`<circle r="7" fill="#C3CACE" stroke="${INK}" stroke-width="1.5"/><circle r="4" fill="#2A2F33"/><circle cx="-1.6" cy="-1" r=".9" fill="#E8E2D0"/><circle cx="1.6" cy="-1" r=".9" fill="#E8E2D0"/><circle cx="0" cy="1.6" r=".9" fill="#E8E2D0"/>`);
+    case 'xt60': return g(`<path d="M-7 -5 H5 L8 -2 V5 H-7 Z" fill="#F2C32B" stroke="${INK}" stroke-width="1.5"/><circle cx="-2.5" cy="0" r="1.6" fill="#7A5A00"/><circle cx="2.8" cy="0" r="1.6" fill="#7A5A00"/>`);
+    case 'xt90': return g(`<path d="M-9 -6 H6 L10 -2 V6 H-9 Z" fill="#F2C32B" stroke="${INK}" stroke-width="1.5"/><circle cx="-3" cy="0" r="2" fill="#7A5A00"/><circle cx="3.5" cy="0" r="2" fill="#7A5A00"/>`);
+    case 'anderson': return g(`<rect x="-8" y="-5" width="8" height="10" rx="1.5" fill="#D9534A" stroke="${INK}" stroke-width="1.5"/><rect x="0" y="-5" width="8" height="10" rx="1.5" fill="#2A2F33" stroke="${INK}" stroke-width="1.5"/>`);
+  }
+  return '';
+}
+function bikeSVG(i, color) {
+  // rear wheel centre at (0,0)
+  return `<g id="bike-${i}" class="fade" style="opacity:0">
+    <circle cx="0" cy="0" r="15" fill="#fff" fill-opacity=".35" stroke="${INK}" stroke-width="3.2"/>
+    <circle cx="56" cy="0" r="15" fill="#fff" fill-opacity=".35" stroke="${INK}" stroke-width="3.2"/>
+    <circle cx="0" cy="0" r="2.4" fill="${INK}"/><circle cx="56" cy="0" r="2.4" fill="${INK}"/>
+    <path d="M0 0 L24 0 L18 -26 Z M18 -26 L48 -28 M24 0 L46 -22 L56 0 M46 -22 L48 -30" fill="none" stroke="${color}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M18 -26 L17 -31 M11 -32 H24 M48 -30 L46 -37 L54 -39" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+    <g transform="translate(35,-11) rotate(-45)">
+      <rect x="-12" y="-5" width="24" height="10" rx="2.5" fill="#F4F0E6" stroke="${INK}" stroke-width="2"/>
+      <rect id="bfill-${i}" x="-10.5" y="-3.5" width="0" height="7" rx="1.5" fill="#2F8F55"/>
+    </g>
+  </g>`;
+}
+function buildScene() {
+  const c = CALC, svg = $('#scene');
+  const cx = 280, roofY = 214, groundY = 522;
+  const n = c.pv.n, rows = n <= 4 ? 1 : n <= 8 ? 2 : 3, cols = Math.max(1, Math.ceil(n / rows));
+  const sc = clamp(Math.sqrt(c.pv.panel.m2 / 2.44), 0.62, 1);
+  const pw = Math.min(90, (370 - (cols - 1) * 8) / cols) * sc, ph = pw * 0.6;
+  const arrW = n ? cols * pw + (cols - 1) * 8 : 0;
+  const canW = Math.max(320, arrW + 46);
+  const postL = cx - canW / 2 + 24, postR = cx + canW / 2 - 24;
+  const cab = { x: cx - 130, y: 332, w: 260, h: 190 };
+  const P = [];
+
+  /* sky, sea, sand */
+  P.push(`<defs>
+    <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FCFE8"/><stop offset="1" stop-color="#D9F0F6"/></linearGradient>
+    <linearGradient id="gSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EFE3C5"/><stop offset="1" stop-color="#E4D0A4"/></linearGradient>
+    <radialGradient id="gSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FCE58A"/><stop offset="1" stop-color="#FCE58A" stop-opacity="0"/></radialGradient>
+    <pattern id="stripes" width="44" height="40" patternUnits="userSpaceOnUse"><rect width="22" height="40" fill="#D9534A"/><rect x="22" width="22" height="40" fill="#FFFDF8"/></pattern>
+  </defs>`);
+  P.push(`<rect width="1000" height="600" fill="url(#gSky)"/>`);
+  P.push(`<g id="stars" class="fade" style="opacity:0">${[[120, 60], [220, 110], [380, 50], [520, 90], [640, 40], [760, 120], [880, 70], [950, 150], [60, 170], [460, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#FFFDF8"/>`).join('')}</g>`);
+  P.push(`<g id="moon" class="fade" style="opacity:0"><circle cx="880" cy="80" r="22" fill="#FFFDF8"/><circle cx="891" cy="72" r="20" fill="#2A4466"/></g>`);
+  P.push(`<g id="sun"><circle r="70" fill="url(#gSun)"/><g class="rays" stroke="#E0913F" stroke-width="4" stroke-linecap="round">${Array.from({ length: 12 }, (_, k) => { const a = k * Math.PI / 6; return `<line x1="${Math.cos(a) * 38}" y1="${Math.sin(a) * 38}" x2="${Math.cos(a) * 52}" y2="${Math.sin(a) * 52}"/>`; }).join('')}</g><circle r="28" fill="#F0B429" stroke="${INK}" stroke-width="3"/><path d="M-10 6 Q0 14 10 6" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><circle cx="-9" cy="-5" r="2.6" fill="${INK}"/><circle cx="9" cy="-5" r="2.6" fill="${INK}"/></g>`);
+  P.push(`<g id="clouds" class="fade" style="opacity:0"><g class="drift">${[[180, 90, 1], [560, 70, 1.2], [780, 130, .9]].map(([x, y, s]) => `<g transform="translate(${x},${y}) scale(${s})"><path d="M-46 14 a18 18 0 0 1 10 -30 a26 26 0 0 1 48 -4 a20 20 0 0 1 34 18 a14 14 0 0 1 -4 16 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/></g>`).join('')}</g></g>`);
+  P.push(`<g fill="none" stroke="#0C6486" stroke-width="2.6" stroke-linecap="round" class="drift"><path d="M640 150 q7 -8 14 0 q7 -8 14 0"/><path d="M676 166 q6 -7 12 0 q6 -7 12 0"/></g>`);
+  P.push(`<rect y="300" width="1000" height="48" fill="#1587AE"/><path d="M0 312 ${Array.from({ length: 26 }, (_, k) => `q 20 -6 40 0`).join(' ')}" fill="none" stroke="#BEE6F1" stroke-width="2" opacity=".7"/><path d="M-20 330 ${Array.from({ length: 27 }, () => `q 20 -5 40 0`).join(' ')}" fill="none" stroke="#BEE6F1" stroke-width="2" opacity=".5"/>`);
+  P.push(`<path d="M0 340 Q 250 326 500 336 T 1000 334 V 600 H 0 Z" fill="url(#gSand)"/>`);
+
+  /* bus trunk + lane cables (drawn under everything else on the ground) */
+  const laneG = laneGeometry(c.lanes.length);
+  const busX = cab.x + cab.w, busY = cab.y + cab.h - 26;
+  const lanePath = (L) => `M ${busX - 6} ${busY} C ${busX + 30} ${busY}, ${busX + 24} ${L.y + 10}, ${busX + 60} ${L.y + 10} L ${L.x + 9 * L.s} ${L.y + 10} L ${L.x + 9 * L.s} ${L.y - 6}`;
+  laneG.forEach((L, i) => { P.push(`<path d="${lanePath(L)}" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="${lanePath(L)}" fill="none" stroke="#4A5A55" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`); });
+
+  /* canopy posts */
+  P.push(`<g class="hit" data-sec="sec-solar" tabindex="0" role="button" data-calc="solarDay" aria-label="Solar panels and canopy: open solar settings">`);
+  [postL, postR].forEach(x => P.push(`<rect x="${x - 7}" y="${roofY + 16}" width="14" height="${groundY - roofY - 16}" rx="3" fill="#A9B4B8" stroke="${INK}" stroke-width="2.5"/>`));
+  P.push(`<rect x="${postL - 18}" y="${groundY - 6}" width="36" height="10" rx="3" fill="#7E8B83" stroke="${INK}" stroke-width="2"/><rect x="${postR - 18}" y="${groundY - 6}" width="36" height="10" rx="3" fill="#7E8B83" stroke="${INK}" stroke-width="2"/>`);
+  /* striped canopy with scalloped edge */
+  const x0 = cx - canW / 2, x1 = cx + canW / 2, k = Math.max(4, Math.round(canW / 44)), sw = canW / k;
+  let scal = `M ${x0} ${roofY} H ${x1} V ${roofY + 14}`;
+  for (let j = 0; j < k; j++) scal += ` a ${sw / 2} 10 0 0 1 ${-sw} 0`;
+  scal += ' Z';
+  P.push(`<path d="${scal}" fill="url(#stripes)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`);
+  P.push(`<rect x="${x0 - 4}" y="${roofY - 6}" width="${canW + 8}" height="8" rx="3" fill="#7E8B83" stroke="${INK}" stroke-width="2.5"/>`);
+  /* panels */
+  const skew = 14, tanS = Math.tan(skew * Math.PI / 180);
+  let pan = '', glow = '';
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), col = i % cols;
+    const inRow = Math.min(cols, n - r * cols);
+    const rowW = inRow * pw + (inRow - 1) * 8;
+    const x = cx - rowW / 2 + col * (pw + 8), y = roofY - 8 - (r + 1) * (ph + 6);
+    pan += `<g><rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="3" fill="#1D3B6E" stroke="${INK}" stroke-width="2.5"/>` +
+      `<path d="M${x + pw / 3} ${y + 2} V${y + ph - 2} M${x + 2 * pw / 3} ${y + 2} V${y + ph - 2} M${x + 2} ${y + ph / 2} H${x + pw - 2}" stroke="#4E78B5" stroke-width="1.4"/>` +
+      `<path d="M${x + 4} ${y + ph - 4} L${x + pw * 0.45} ${y + 4} L${x + pw * 0.6} ${y + 4} L${x + pw * 0.19} ${y + ph - 4} Z" fill="#fff" opacity=".14"/></g>`;
+    glow += `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="3" fill="#FCE58A"/>`;
+  }
+  const panTop = n ? roofY - 8 - rows * (ph + 6) : roofY;
+  if (n) {
+    P.push(`<g transform="translate(${(roofY) * tanS},0) skewX(-${skew})">${pan}<g id="pvGlow" style="opacity:0" pointer-events="none">${glow}</g></g>`);
+    P.push(`<rect class="hl" x="${x0 - 8}" y="${panTop - 8}" width="${canW + 16}" height="${roofY - panTop + 30}" rx="12" fill="none" stroke="#1587AE" stroke-width="3" stroke-dasharray="6 5"/>`);
+  } else {
+    P.push(`<text x="${cx}" y="${roofY - 16}" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">No panels</text>`);
+  }
+  P.push(`</g>`);
+  P.push(tag(cx, roofY + 62, n ? `${n} × ${c.pv.panel.w} W${c.pv.ser > 1 ? ` · ${c.pv.ser}S${c.pv.strings}P` : ''}` : 'Battery only', 'pvTag'));
+
+  /* solar conduit: down the left post to the MPPT */
+  const mq = Math.min(4, S.solar.mpptQty), mw = mq > 2 ? 32 : 40, mh = mq > 2 ? 40 : mq > 1 ? 46 : 54;
+  const mCols = mq > 2 ? 2 : 1, mRows = mq > 1 ? 2 : 1;
+  const mBlockW = mCols * mw + (mCols - 1) * 6, mBlockH = mRows * mh + (mRows - 1) * 8;
+  const mX = cab.x + 14, mY = cab.y + 26;
+  const pvPath = `M ${postL + 2} ${roofY + 22} L ${postL + 2} ${cab.y + 8} Q ${postL + 2} ${mY - 6} ${mX + mw / 2} ${mY - 4}`;
+  P.push(`<path d="${pvPath}" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="${pvPath}" fill="none" stroke="#8A6A1E" stroke-width="2" stroke-linecap="round"/>`);
+
+  /* cabinet */
+  P.push(`<g>`);
+  P.push(`<rect x="${cab.x}" y="${cab.y}" width="${cab.w}" height="${cab.h}" rx="16" fill="#FFFDF8" stroke="${INK}" stroke-width="3"/>`);
+  P.push(`<rect x="${cab.x + 8}" y="${cab.y + 18}" width="${cab.w - 16}" height="${cab.h - 30}" rx="10" fill="#E3F2F7" stroke="${INK}" stroke-width="2"/>`);
+  P.push(`<g transform="translate(${cx},${cab.y + 10}) scale(.32)"><circle r="8.5" fill="#F0B429"/><g stroke="#F0B429" stroke-width="2.6" stroke-linecap="round"><path d="M0 -17v5M0 12v5M-17 0h5M12 0h5M-12 -12l3.5 3.5M8.5 8.5L12 12M-12 12l3.5 -3.5M8.5 -8.5L12 -12"/></g></g>`);
+  /* MPPTs */
+  P.push(`<g class="hit" data-sec="sec-solar" tabindex="0" role="button" data-calc="mppt" aria-label="MPPT solar charge controller: open solar settings">`);
+  for (let j = 0; j < mq; j++) {
+    const xx = mX + (mCols > 1 ? (j % 2) : 0) * (mw + 6), yy = mY + (mCols > 1 ? Math.floor(j / 2) : j) * (mh + 8);
+    P.push(`<rect x="${xx}" y="${yy}" width="${mw}" height="${mh}" rx="6" fill="#2D7DB8" stroke="${INK}" stroke-width="2.5"/><rect x="${xx + 6}" y="${yy + 7}" width="${mw - 12}" height="${mh * 0.28}" rx="2" fill="#BEE6F1"/><path d="M${xx + 7} ${yy + mh - 14} h${mw - 14} M${xx + 7} ${yy + mh - 9} h${mw - 14}" stroke="#9FC7E4" stroke-width="2"/>`);
+  }
+  P.push(`<rect class="hl" x="${mX - 5}" y="${mY - 5}" width="${mBlockW + 10}" height="${mBlockH + 24}" rx="8" fill="none" stroke="#1587AE" stroke-width="3" stroke-dasharray="6 5"/>`);
+  P.push(`<text x="${mX + mBlockW / 2}" y="${mY + mBlockH + 14}" text-anchor="middle" font-size="15" font-weight="700" fill="${INK}">MPPT</text>`);
+  P.push(`</g>`);
+  /* battery cans, centred between the MPPTs and the controller */
+  const kX = cab.x + cab.w - 58, kY = cab.y + 34;
+  const bAreaL = mX + mBlockW + 14, bAreaR = kX - 14;
+  const nb = c.batt.packs, packWh = c.batt.packWh;
+  let bw = clamp(30 + 18 * Math.log2(Math.max(packWh, 150) / 300), 30, 96), bh = clamp(84 + 12 * Math.log2(Math.max(packWh, 150) / 600), 66, 118);
+  let totW = nb * bw + (nb - 1) * 6; const maxW = bAreaR - bAreaL;
+  if (totW > maxW) { const f = (maxW - (nb - 1) * 6) / (nb * bw); bw *= f; totW = maxW; }
+  const bX = (bAreaL + bAreaR) / 2 - totW / 2, bBot = cab.y + cab.h - 22;
+  P.push(`<g class="hit" data-sec="sec-batt" tabindex="0" role="button" data-calc="battWh" aria-label="Station battery: open battery settings">`);
+  for (let j = 0; j < nb; j++) {
+    const xx = bX + j * (bw + 6), yy = bBot - bh;
+    P.push(`<rect x="${xx + bw * 0.3}" y="${yy - 7}" width="${bw * 0.4}" height="9" rx="2" fill="#7E8B83" stroke="${INK}" stroke-width="2"/>`);
+    P.push(`<rect x="${xx}" y="${yy}" width="${bw}" height="${bh}" rx="8" fill="#F4F0E6" stroke="${INK}" stroke-width="3"/>`);
+    P.push(`<rect id="battFill-${j}" x="${xx + 4}" y="${yy + 4}" width="${bw - 8}" height="${bh - 8}" rx="5" fill="#2F8F55"/>`);
+    P.push(`<path d="M${xx + bw / 2 - 5} ${yy + bh * 0.3} l-4 ${bh * 0.2} h8 l-4 ${bh * 0.2}" fill="none" stroke="#FFFDF8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`);
+  }
+  P.push(`<rect class="hl" x="${bX - 6}" y="${bBot - bh - 14}" width="${totW + 12}" height="${bh + 20}" rx="10" fill="none" stroke="#1587AE" stroke-width="3" stroke-dasharray="6 5"/>`);
+  P.push(`</g>`);
+  /* controller board */
+  P.push(`<g class="hit" data-sec="sec-lanes" tabindex="0" role="button" data-calc="peakW" aria-label="Lane controller: open lane settings"><rect x="${kX}" y="${kY}" width="44" height="30" rx="4" fill="#2F8F55" stroke="${INK}" stroke-width="2.5"/><rect x="${kX + 13}" y="${kY + 8}" width="18" height="14" rx="2" fill="#1B2A22"/><circle class="blink" cx="${kX + 37}" cy="${kY + 7}" r="3" fill="#FCE58A"/><text x="${kX + 22}" y="${kY + 44}" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">Controller</text>`);
+  /* bus bar */
+  P.push(`<rect x="${kX - 2}" y="${kY + 62}" width="48" height="8" rx="2" fill="#C8763A" stroke="${INK}" stroke-width="2"/><rect x="${kX - 2}" y="${kY + 74}" width="48" height="8" rx="2" fill="#2A2F33" stroke="${INK}" stroke-width="2"/><rect class="hl" x="${kX - 8}" y="${kY - 6}" width="58" height="96" rx="8" fill="none" stroke="#1587AE" stroke-width="3" stroke-dasharray="6 5"/></g>`);
+  P.push(`</g>`);
+  P.push(tag(cx, cab.y + cab.h + 24, `Battery · ${fmtWh(c.batt.wh)}`, 'battTag'));
+
+  /* internal flow paths */
+  const mOutX = mX + mBlockW, mOutY = mY + mh / 2;
+  const mbPath = `M ${mOutX} ${mOutY} C ${mOutX + 14} ${mOutY}, ${bX - 16} ${bBot - bh / 2}, ${bX} ${bBot - bh / 2}`;
+  const bbPath = `M ${bX + totW} ${bBot - bh * 0.35} C ${bX + totW + 20} ${bBot - bh * 0.35}, ${kX - 30} ${kY + 66}, ${kX - 2} ${kY + 66}`;
+  const busOut = `M ${kX + 46} ${kY + 70} C ${cab.x + cab.w + 4} ${kY + 70}, ${cab.x + cab.w - 30} ${busY}, ${busX - 6} ${busY}`;
+  P.push(`<path d="${mbPath}" fill="none" stroke="${INK}" stroke-width="3.5"/><path d="${bbPath}" fill="none" stroke="${INK}" stroke-width="3.5"/><path d="${busOut}" fill="none" stroke="${INK}" stroke-width="3.5"/>`);
+  P.push(`<path id="fPv" class="flow" d="${pvPath}" stroke="#F0B429" style="opacity:0"/>`);
+  P.push(`<path id="fMb" class="flow" d="${mbPath}" stroke="#F0B429" style="opacity:0"/>`);
+  P.push(`<path id="fBb" class="flow" d="${bbPath}" stroke="#F0B429" style="opacity:0"/>`);
+  P.push(`<path id="fBus" class="flow" d="${busOut}" stroke="#7FD3EE" style="opacity:0"/>`);
+
+  /* lanes */
+  laneG.forEach((L, i) => {
+    const l = c.lanes[i];
+    P.push(`<path id="lf-${i}" class="flow" d="${lanePath(L)}" stroke="#7FD3EE" style="opacity:0"/>`);
+    const postFill = l.compat ? '#0C6486' : '#9AA5A0';
+    const color = i % 2 ? '#1587AE' : '#D9534A';
+    P.push(`<g class="hit" data-sec="sec-lanes" data-calc="lane:${i}" tabindex="0" role="button" aria-label="Lane ${i + 1}:${l.connInfo.name}, ${l.v} V, ${l.a} A. Open lane settings" transform="translate(${L.x},${L.y}) scale(${L.s})">`);
+    P.push(`<rect class="hl" x="-10" y="-112" width="130" height="122" rx="10" fill="none" stroke="#1587AE" stroke-width="3" stroke-dasharray="6 5"/>`);
+    P.push(`<g transform="translate(40,-15)">${bikeSVG(i, color)}</g>`);
+    P.push(`<rect x="-4" y="-4" width="26" height="8" rx="3" fill="#7E8B83" stroke="${INK}" stroke-width="2"/>`);
+    P.push(`<rect x="0" y="-72" width="18" height="70" rx="5" fill="${postFill}" stroke="${INK}" stroke-width="2.5"/>`);
+    P.push(`<rect x="3" y="-66" width="12" height="16" rx="2" fill="#BEE6F1" stroke="${INK}" stroke-width="1.5"/><circle id="led-${i}" cx="9" cy="-58" r="3.5" fill="#9AA5A0"/>`);
+    P.push(`<g id="cIdle-${i}"><path d="M9 -42 C 26 -42, 28 -18, 20 -12" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>${connIcon(l.conn, 20, -10)}</g>`);
+    P.push(`<g id="cPlug-${i}" style="display:none"><path d="M9 -42 C 30 -42, 40 -4, 64 -16" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>${connIcon(l.conn, 64, -16, .9)}</g>`);
+    P.push(`<text x="0" y="-100" font-size="16" font-weight="800" fill="${INK}">L${i + 1} <tspan font-weight="600">${l.connInfo.short}</tspan></text><text x="0" y="-82" font-size="14" fill="${INK}">${l.v !== 48 ? l.v + ' V · ' : ''}${l.a} A</text>`);
+    P.push(`<text id="ls-${i}" x="76" y="-62" text-anchor="middle" font-size="16" font-weight="800" fill="${l.compat ? INK : '#B8382F'}">${l.compat ? '' : 'no match'}</text>`);
+    P.push(`</g>`);
+  });
+
+  /* night overlay last, then legend chips */
+  P.push(`<rect id="night" width="1000" height="600" fill="#0E2140" style="opacity:0" pointer-events="none" class="fade"/>`);
+  P.push(`<g transform="translate(12,572)"><rect width="318" height="22" rx="11" fill="#FFFDF8" opacity=".9"/><circle cx="14" cy="11" r="5" fill="#F0B429" stroke="${INK}" stroke-width="1"/><text x="24" y="16" font-size="14" fill="${INK}">solar power</text><circle cx="124" cy="11" r="5" fill="#7FD3EE" stroke="${INK}" stroke-width="1"/><text x="134" y="16" font-size="14" fill="${INK}">to the bikes</text><rect x="228" y="5" width="12" height="12" rx="2" fill="#9AA5A0"/><text x="246" y="16" font-size="14" fill="${INK}">no match</text></g>`);
+  svg.innerHTML = P.join('');
+  SC = { cx, roofY };
+  svg.querySelectorAll('.hit').forEach(g => {
+    const go = () => focusSection(g.dataset.sec);
+    g.addEventListener('click', go);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+}
+function tagW(text) { return Math.max(70, text.length * 8.6 + 26); }
+function tag(x, y, text, id) {
+  const w = tagW(text);
+  return `<g id="${id}" transform="translate(${x},${y})"><rect x="${-w / 2}" y="-15" width="${w}" height="29" rx="14" fill="#FFFDF8" stroke="${INK}" stroke-width="2"/><text y="5" text-anchor="middle" font-size="16" font-weight="700" fill="${INK}">${esc(text)}</text></g>`;
+}
+function setTag(id, text) {
+  const g = document.getElementById(id); if (!g) return;
+  const t = g.querySelector('text'), r = g.querySelector('rect');
+  if (t.textContent === text) return;
+  t.textContent = text; const w = tagW(text); r.setAttribute('width', w); r.setAttribute('x', -w / 2);
+}
+function laneGeometry(n) {
+  const left = 470, right = 985, out = [];
+  if (n <= 4) {
+    const sp = Math.min(128, (right - left) / n), start = left + ((right - left) - sp * n) / 2;
+    for (let i = 0; i < n; i++) out.push({ x: start + i * sp, y: 556, s: 1 });
+  } else {
+    const back = Math.ceil(n / 2), front = n - back;
+    const spB = (right - left) / back, spF = (right - left) / front;
+    for (let i = 0; i < back; i++) out.push({ x: left + i * spB + 6, y: 452, s: 0.8 });
+    for (let i = 0; i < front; i++) out.push({ x: left + i * spF, y: 566, s: 0.9 });
+  }
+  return out;
+}
+let flowCache = {};
+function setFlow(id, w, reverse) {
+  const el = document.getElementById(id); if (!el) return;
+  const on = w > 1;
+  const dur = on ? clamp(2.6 - Math.log10(w + 1) * 0.75, 0.35, 2.6).toFixed(2) : 0;
+  const key = on + '|' + dur + '|' + !!reverse;
+  if (flowCache[id] === key) return;
+  flowCache[id] = key;
+  el.style.opacity = on ? 1 : 0;
+  if (on) el.style.animationDuration = dur + 's';
+  el.classList.toggle('rev', !!reverse);
+}
+function updateScene() {
+  if (!SIM) return;
+  const s = SIM.samples[clamp(curIdx, 0, SIM.samples.length - 1)];
+  const c = CALC, h = s.t % 24, d = Math.floor(s.t / 24);
+  const { rise, set } = c.site;
+  const f = (h - rise) / (set - rise);
+  const day = f > 0 && f < 1;
+  const sun = $('#sun');
+  if (day) { const x = 70 + 860 * f, y = 270 - 205 * Math.sin(Math.PI * f); sun.setAttribute('transform', `translate(${x},${y})`); sun.style.opacity = 1; }
+  else sun.style.opacity = 0;
+  const light = day ? clamp(Math.sin(Math.PI * f) * 3, 0, 1) : 0;
+  $('#night').style.opacity = (0.55 * (1 - light)).toFixed(2);
+  $('#stars').style.opacity = light < 0.2 ? 1 : 0;
+  $('#moon').style.opacity = light < 0.2 ? 1 : 0;
+  const wf = (WEATHER[S.use.weather].f[d] ?? 1);
+  $('#clouds').style.opacity = wf < 1 ? clamp((1 - wf) * 1.4, 0, 1) : 0;
+  const glow = $('#pvGlow'); if (glow) glow.style.opacity = c.pv.stcW ? (0.45 * s.pv / c.pv.stcW).toFixed(2) : 0;
+  /* battery */
+  for (let j = 0; j < c.batt.packs; j++) {
+    const el = document.getElementById('battFill-' + j); if (!el) continue;
+    if (!el.dataset.h) { el.dataset.h = el.getAttribute('height'); el.dataset.y = el.getAttribute('y'); }
+    const H = +el.dataset.h, Y = +el.dataset.y, hh = Math.max(2, H * s.soc / 100);
+    el.setAttribute('height', hh); el.setAttribute('y', Y + H - hh); el.setAttribute('fill', socColor(s.soc));
+  }
+  setTag('battTag', `Battery · ${fmtWh(c.batt.wh)} · ${Math.round(s.soc)}%`);
+  if (c.pv.n) setTag('pvTag', `${c.pv.n} × ${c.pv.panel.w} W${c.pv.ser > 1 ? ` · ${c.pv.ser}S${c.pv.strings}P` : ''} · ${fW(s.pv)} now`);
+  /* flows */
+  const net = s.pv - s.load - c.standbyW;
+  setFlow('fPv', s.pv); setFlow('fMb', s.pv);
+  setFlow('fBb', Math.abs(net) > 2 ? Math.abs(net) : 0, net < 0);
+  const bb = document.getElementById('fBb'); if (bb) bb.setAttribute('stroke', net >= 0 ? '#F0B429' : '#7FD3EE');
+  setFlow('fBus', s.load);
+  /* lanes */
+  s.ls.forEach((st, i) => {
+    const bike = document.getElementById('bike-' + i); if (!bike) return;
+    bike.style.opacity = st ? 1 : 0;
+    document.getElementById('cIdle-' + i).style.display = st ? 'none' : '';
+    document.getElementById('cPlug-' + i).style.display = st ? '' : 'none';
+    const soc = s.lsoc[i];
+    const bf = document.getElementById('bfill-' + i);
+    bf.setAttribute('width', (21 * soc / 100).toFixed(1)); bf.setAttribute('fill', socColor(soc));
+    const led = document.getElementById('led-' + i);
+    led.setAttribute('fill', st === 2 ? '#7FD3EE' : st === 1 ? '#2F8F55' : st === 3 ? '#F0B429' : '#9AA5A0');
+    led.classList.toggle('blink', st === 2);
+    const lbl = document.getElementById('ls-' + i);
+    if (CALC.lanes[i].compat) lbl.textContent = st ? (st === 1 ? `${Math.round(soc)}% ✓` : `${Math.round(soc)}%`) : '';
+    const binW = st === 2 ? CALC.lanes[i].pIn * (s.load > 0 ? 1 : 0) : 0;
+    setFlow('lf-' + i, st === 2 ? Math.max(binW, 20) : 0);
+  });
+  /* clock + markers */
+  const busy = s.ls.filter(x => x > 0).length;
+  $('#clock').innerHTML = `Day ${d + 1} · ${hhmm(h)} <span>· sun ${fW(s.pv)} · bikes ${fW(s.load)} · ${busy} plugged in</span>`;
+  $('#scrub').value = curIdx;
+  $$('.cur-line').forEach(l => { const x = chartX(s.t); l.setAttribute('x1', x); l.setAttribute('x2', x); });
+}
+function focusSection(id) {
+  const el = document.getElementById(id); if (!el) return;
+  if (el.classList.contains('folded')) setFold(el, false);
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+  const first = el.querySelector('select, input, button'); if (first) first.focus({ preventScroll: true });
+}
+
+/* ======================================================================
+   CHARTS
+   ====================================================================== */
+let CH = null;
+function chartX(t) { if (!CH) return 0; return CH.padL + (CH.W - CH.padL - CH.padR) * t / (SIM.days * 24); }
+function niceMax(v) { if (v <= 0) return 100; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+function renderCharts() {
+  const wrap = $('#charts'), W = Math.max(320, Math.round($('#chartPower').clientWidth || wrap.clientWidth || 800));
+  const padL = 46, padR = 12, T = SIM.days * 24, samples = SIM.samples, c = CALC;
+  CH = { W, padL, padR };
+  const x = t => chartX(t);
+  const { rise, set } = c.site;
+  const nights = (h0, h1) => { let r = ''; for (let d = 0; d < SIM.days; d++) { r += `<rect x="${x(d * 24)}" y="${h0}" width="${x(d * 24 + rise) - x(d * 24)}" height="${h1 - h0}" fill="#16302B" opacity=".05"/><rect x="${x(d * 24 + set)}" y="${h0}" width="${x((d + 1) * 24) - x(d * 24 + set)}" height="${h1 - h0}" fill="#16302B" opacity=".05"/>`; } return r; };
+  const xAxis = (yb) => { let r = ''; for (let tt = 0; tt <= T; tt += 6) { const X = x(tt); const isDay = tt % 24 === 0; r += `<line x1="${X}" x2="${X}" y1="${yb}" y2="${yb + (isDay ? 8 : 4)}" stroke="#1B2A22" stroke-opacity="${isDay ? .5 : .25}"/>`; if (tt < T || T <= 24) r += `<text x="${X + 3}" y="${yb + 18}">${isDay ? 'Day ' + (tt / 24 + 1) : hourLabel(tt % 24)}</text>`; } return r; };
+  /* power chart */
+  const hP = 190, topP = 8, botP = hP - 26;
+  const yMaxP = niceMax(Math.max(10, ...samples.map(s => Math.max(s.pv, s.load))) * 1.08);
+  const yP = v => botP - (botP - topP) * v / yMaxP;
+  let pvLine = '', pvArea = `M ${x(0)} ${botP}`, ldLine = '';
+  samples.forEach((s, i) => { const X = x(s.t + SIM.dt / 2).toFixed(1); pvLine += (i ? 'L' : 'M') + X + ' ' + yP(s.pv).toFixed(1); pvArea += ` L ${X} ${yP(s.pv).toFixed(1)}`; ldLine += (i ? 'L' : 'M') + X + ' ' + yP(s.load).toFixed(1); });
+  pvArea += ` L ${x(T)} ${botP} Z`;
+  const gridP = [0, yMaxP / 2, yMaxP].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${yP(v)}" y2="${yP(v)}" stroke="#1B2A22" stroke-opacity="${v ? .08 : .3}"/><text x="${padL - 6}" y="${yP(v) + 4}" text-anchor="end">${fW(v)}</text>`).join('');
+  $('#chartPower').innerHTML = `<svg viewBox="0 0 ${W} ${hP}" role="img" aria-label="Solar power in and charging power to bikes over the simulated days">${nights(topP, botP)}${gridP}
+    <path d="${pvArea}" fill="#C27A10" fill-opacity=".16"/><path d="${pvLine}" fill="none" stroke="#C27A10" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${ldLine}" fill="none" stroke="#1587AE" stroke-width="2" stroke-linejoin="round"/>${xAxis(botP)}
+    <line class="cur-line" x1="0" x2="0" y1="${topP}" y2="${botP}" stroke="#B8382F" stroke-width="2"/>
+    <line class="hov-line" x1="0" x2="0" y1="${topP}" y2="${botP}" stroke="#1B2A22" stroke-opacity=".45" style="display:none"/></svg>`;
+  /* battery chart */
+  const hS = 150, topS = 8, botS = hS - 26;
+  const yS = v => botS - (botS - topS) * v / 100;
+  let socLine = '';
+  samples.forEach((s, i) => { socLine += (i ? 'L' : 'M') + x(s.t + SIM.dt).toFixed(1) + ' ' + yS(s.soc).toFixed(1); });
+  const B = c.batt;
+  const gridS = [0, 50, 100].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${yS(v)}" y2="${yS(v)}" stroke="#1B2A22" stroke-opacity="${v ? .08 : .3}"/><text x="${padL - 6}" y="${yS(v) + 4}" text-anchor="end">${v}%</text>`).join('');
+  $('#chartSoc').innerHTML = `<svg viewBox="0 0 ${W} ${hS}" role="img" aria-label="Station battery state of charge over the simulated days">${nights(topS, botS)}
+    <rect x="${padL}" y="${yS(B.ceilPct)}" width="${W - padL - padR}" height="${yS(B.floorPct) - yS(B.ceilPct)}" fill="#2F8F55" opacity=".07"/>
+    <text x="${W - padR - 4}" y="${yS(B.ceilPct) + 13}" text-anchor="end">usable window ${B.floorPct}–${B.ceilPct}%</text>${gridS}
+    <path d="${socLine}" fill="none" stroke="#2F8F55" stroke-width="2" stroke-linejoin="round"/>${xAxis(botS)}
+    <line class="cur-line" x1="0" x2="0" y1="${topS}" y2="${botS}" stroke="#B8382F" stroke-width="2"/>
+    <line class="hov-line" x1="0" x2="0" y1="${topS}" y2="${botS}" stroke="#1B2A22" stroke-opacity=".45" style="display:none"/></svg>`;
+  ['#chartPower', '#chartSoc'].forEach(sel => {
+    const svg = $(sel + ' svg');
+    const idxAt = e => { const r = svg.getBoundingClientRect(); const X = (e.clientX - r.left) * W / r.width; const t = clamp((X - padL) / (W - padL - padR) * T, 0, T - 1e-6); return clamp(Math.floor(t / SIM.dt), 0, samples.length - 1); };
+    svg.addEventListener('pointermove', e => showTip(idxAt(e), e));
+    svg.addEventListener('pointerleave', hideTip);
+    svg.addEventListener('click', e => { setPlaying(false); curIdx = idxAt(e); updateScene(); });
+  });
+  updateScene();
+}
+function showTip(i, e) {
+  const s = SIM.samples[i], tip = $('#tip'), wrap = $('#charts');
+  const X = chartX(s.t + SIM.dt / 2);
+  $$('.hov-line').forEach(l => { l.setAttribute('x1', X); l.setAttribute('x2', X); l.style.display = ''; });
+  const busy = s.ls.filter(v => v > 0).length;
+  tip.innerHTML = `<div class="t">Day ${Math.floor(s.t / 24) + 1} · ${hhmm(s.t % 24)}</div>
+    <div class="r"><span><i style="border-color:#C27A10"></i>Solar in</span><b>${fW(s.pv)}</b></div>
+    <div class="r"><span><i style="border-color:#1587AE"></i>To bikes</span><b>${fW(s.load)}</b></div>
+    <div class="r"><span><i style="border-color:#2F8F55"></i>Battery</span><b>${Math.round(s.soc)}%</b></div>
+    <div class="r"><span>Bikes plugged in</span><b>${busy}</b></div>`;
+  const r = wrap.getBoundingClientRect();
+  let left = e.clientX - r.left + 14, top = e.clientY - r.top + 10;
+  if (left + 190 > r.width) left = e.clientX - r.left - 200;
+  tip.style.left = left + 'px'; tip.style.top = top + 'px'; tip.style.opacity = 1;
+}
+function hideTip() { $('#tip').style.opacity = 0; $$('.hov-line').forEach(l => l.style.display = 'none'); }
+
+/* ======================================================================
+   UPDATE LOOP
+   ====================================================================== */
+function update(resync) {
+  CALC = compute(S);
+  SIM = simulate(S, CALC);
+  flowCache = {};
+  hideCalc();
+  $('#scrub').max = SIM.samples.length - 1;
+  curIdx = clamp(curIdx, 0, SIM.samples.length - 1);
+  syncInputs();
+  renderLaneRows();
+  renderReadouts();
+  buildScene();
+  renderResults();
+  renderCharts();
+  try { history.replaceState(null, '', '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(S))))); } catch (e) { /* file:// or sandbox */ }
+}
+function setPlaying(p) {
+  playing = p;
+  $('#playIcon').innerHTML = p ? '<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/>' : '<path d="M4 2.5v11l9-5.5z"/>';
+  $('#play').setAttribute('aria-label', p ? 'Pause' : 'Play the simulated day');
+  if (p) { lastTs = 0; simClock = curIdx * SIM.dt; requestAnimationFrame(tick); }
+}
+function tick(ts) {
+  if (!playing) return;
+  if (lastTs) {
+    const sp = +$('#speed').value;
+    simClock += (ts - lastTs) / 1000 * sp;
+    if (simClock >= SIM.days * 24) simClock = 0;
+    const idx = Math.floor(simClock / SIM.dt);
+    if (idx !== curIdx) { curIdx = idx; updateScene(); }
+  }
+  lastTs = ts;
+  requestAnimationFrame(tick);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => { const el = e.target; if (el.matches('[data-bind]') && (el.type === 'range')) onBind(el); });
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'bikePreset') return applyBikePreset(el.value);
+  if (el.id === 'battPreset') return applyBattPreset(el.value);
+  if (el.id === 'panelPreset') return applyPanelPreset(el.value);
+  if (el.id === 'laneVolt') { if (el.value !== 'mixed') S.lanes.list.forEach(l => { l.v = Number(el.value); }); return update(); }
+  if (el.matches('[data-lane]')) { const l = S.lanes.list[+el.dataset.lane], k = el.dataset.k; l[k] = k === 'conn' ? el.value : Number(el.value); return update(); }
+  if (el.matches('[data-bind]') && el.type !== 'range') onBind(el);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.d) { const st = b.closest('[data-stepper]'); const p = st.dataset.stepper; const v = clamp(getP(p) + Number(b.dataset.d), +st.dataset.min, +st.dataset.max); setP(p, v); update(); }
+  else if (b.dataset.allA) { S.lanes.list.forEach(l => l.a = Number(b.dataset.allA)); update(); }
+  else if (b.dataset.allConn) { S.lanes.list.forEach((l, i) => { l.conn = i % 2 ? 'xlr' : 'dc5521'; l.v = 48; }); update(); }
+});
+$('#play').addEventListener('click', () => setPlaying(!playing));
+$('#scrub').addEventListener('input', e => { setPlaying(false); curIdx = +e.target.value; updateScene(); });
+$('#chkToggle').addEventListener('click', () => { showPassing = !showPassing; renderResults(); });
+$('#btnReset').addEventListener('click', () => { S = defaultState(); buildStatic(); update(); toast('Back to the default setup'); });
+$('#btnLink').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { prompt('Copy this link:', url); }
+});
+const csvBtn = $('#btnCsv');
+if (csvBtn) csvBtn.addEventListener('click', async () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['Subsystem', 'Description', 'Manufacturer', 'Part number', 'Qty', 'Unit $', 'Ext $', 'Notes'].map(q).join(',')];
+  CALC.bom.rows.forEach(r => lines.push([r.sub, r.desc, r.mfr, r.pn, r.qty, r.unit ?? '', r.ext == null ? '' : r.ext.toFixed(2), r.note].map(q).join(',')));
+  lines.push(['', 'Total', '', '', '', '', CALC.bom.total.toFixed(2), ''].map(q).join(','));
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast('BOM copied as CSV'); } catch (e) { prompt('Copy the CSV:', lines.join('\n')); }
+});
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderCharts, 120); });
+
+/* ---------- collapsible sections (remembered per browser) ---------- */
+const FOLD_KEY = 'ccc-station-sizer-folds';
+function setFold(sec, folded, save = true) {
+  sec.classList.toggle('folded', folded);
+  const b = sec.querySelector('.fold-btn'); if (b) b.setAttribute('aria-expanded', String(!folded));
+  if (save) { try { localStorage.setItem(FOLD_KEY, JSON.stringify($$('section.folded[id]').map(s => s.id))); } catch (e) { /* storage blocked */ } }
+  if (!folded && sec.id === 'card-sim' && SIM) renderCharts();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.fold-btn'); if (!b) return;
+  const sec = b.closest('section'); setFold(sec, !sec.classList.contains('folded'));
+});
+try {
+  const saved = JSON.parse(localStorage.getItem(FOLD_KEY));
+  if (Array.isArray(saved)) $$('section[id]').forEach(s => { if (s.querySelector('.fold-btn')) setFold(s, saved.includes(s.id), false); });
+} catch (e) { /* first visit or storage blocked: keep defaults */ }
+
+buildStatic();
+update();
+</script>
+</body>
+</html>
