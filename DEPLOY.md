@@ -6,9 +6,12 @@ The site is plain static HTML. There is no build step.
 
 ```
 index.html, about.html, roadmap.html
+board-shop.html, board-shop/*.html  (board shop; not linked from other pages; see SHOP-SETUP.md)
 vercel.json            (clean URLs: /about serves about.html)
 assets/css/site.css    (all styles and design tokens)
 assets/js/site.js      (phone menu + video loop)
+assets/css/shop.css, assets/js/shop.js  (shop pages only; store address is at the top of shop.js)
+assets/boards/         (board pictures: -top, -back, -size)
 assets/mailerlite.js   (form success handlers; names must match the form IDs)
 assets/media/          (hero photo, community video and poster)
 assets/red-umbrella.png (favicon)
