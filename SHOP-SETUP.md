@@ -40,6 +40,14 @@ If a price won't load, check steps 3 and 4 first.
 4. Copy a `<li class="board">` card in `board-shop.html` and point it at the new page.
 5. In the pinout, `--x` and `--y` say how far across and down the picture each pin sits, in percent.
 
+## Hats and stickers
+
+- The pages are `board-shop/trucker-hat.html` and `board-shop/sticker-pack.html`. Pictures are in `assets/merch/`.
+- They use the stand-in logo from the website header. Swap in the final logo before ordering any.
+- In Shopify, use the handles `trucker-hat` and `sticker-pack`. Add the hat colors as options on one product.
+- Picking a color in the Shopify menu doesn't change the picture on our page yet.
+- To sell without keeping stock, Printful's Shopify app makes and ships each order: https://www.printful.com/integrations/shopify
+
 ## Shopify docs
 
 - Storefront Web Components: https://shopify.dev/docs/api/storefront-web-components
